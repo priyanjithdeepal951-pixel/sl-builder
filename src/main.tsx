@@ -3,8 +3,8 @@ import App from './App.tsx';
 import './index.css';
 
 // Automatically unregister any stale dev service workers and caches from previous sessions
-if (import.meta.env.DEV && typeof window !== 'undefined') {
-  if ('serviceWorker' in navigator) {
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  if (import.meta.env.DEV) {
     navigator.serviceWorker
       .getRegistrations()
       .then((registrations) => {
@@ -17,16 +17,39 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
         }
       })
       .catch(() => {});
-  }
-  if ('caches' in window) {
-    caches
-      .keys()
-      .then((keys) => {
-        keys.forEach((key) => {
-          caches.delete(key).catch(() => {});
-        });
-      })
-      .catch(() => {});
+    if ('caches' in window) {
+      caches
+        .keys()
+        .then((keys) => {
+          keys.forEach((key) => {
+            caches.delete(key).catch(() => {});
+          });
+        })
+        .catch(() => {});
+    }
+  } else {
+    // In published/production builds, check for updated SW immediately and reload once when activated
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      const reloadKey = 'bc_sw_reloaded_at';
+      const lastReload = Number(sessionStorage.getItem(reloadKey) || '0');
+      if (Date.now() - lastReload < 8000) return;
+      refreshing = true;
+      sessionStorage.setItem(reloadKey, String(Date.now()));
+      window.location.reload();
+    });
+
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => {
+          regs.forEach((reg) => {
+            reg.update().catch(() => {});
+          });
+        })
+        .catch(() => {});
+    });
   }
 }
 
