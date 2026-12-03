@@ -48,7 +48,6 @@ import {
   Image as ImageIcon,
   Settings,
   Bot,
-  Crown,
   ChevronDown,
   Layers,
   LayoutGrid,
@@ -3400,82 +3399,6 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setActiveRailItem('database')}
-                        title="Database"
-                        aria-label="Database"
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'database'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]">
-                          <rect x="4" y="4" width="16" height="4.5" rx="1" />
-                          <rect x="4" y="9.75" width="16" height="4.5" rx="1" />
-                          <rect x="4" y="15.5" width="16" height="4.5" rx="1" />
-                          <circle cx="7" cy="6.25" r="0.6" fill="currentColor" />
-                          <circle cx="7" cy="12" r="0.6" fill="currentColor" />
-                          <circle cx="7" cy="17.75" r="0.6" fill="currentColor" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveRailItem('api-calls')}
-                        title="API Calls"
-                        aria-label="API Calls"
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'api-calls'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]">
-                          <rect x="4" y="5" width="7.5" height="14" rx="1.5" />
-                          <circle cx="7.75" cy="12" r="1" fill="currentColor" stroke="none" />
-                          <path d="M14.5 7h5.5" />
-                          <path d="M14.5 12h5.5" />
-                          <path d="M14.5 17h5.5" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveRailItem('app-state')}
-                        title="App State"
-                        aria-label="App State"
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'app-state'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]">
-                          <rect x="6" y="3.5" width="12" height="17" rx="2.2" />
-                          <path d="M8.5 10.5a1 1 0 0 1 1-1h1.5l1 1h2.5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4z" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveRailItem('components')}
-                        title="Components"
-                        aria-label="Components"
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'components'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]">
-                          <polygon points="12,4 15.5,6 15.5,10 12,12 8.5,10 8.5,6" />
-                          <polygon points="7.5,12 11,14 11,18 7.5,20 4,18 4,14" />
-                          <polygon points="16.5,12 20,14 20,18 16.5,20 13,18 13,14" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
                         onClick={() => setActiveRailItem('media-assets')}
                         title="Media Assets"
                         aria-label="Media Assets"
@@ -3515,45 +3438,6 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setActiveRailItem('project-checks')}
-                        title="Automated Tests"
-                        aria-label="Automated Tests"
-                        className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'project-checks'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]">
-                          <path d="M12 4.5a7.5 7.5 0 1 0 0 15" />
-                          <path d="m8.8 12.2 2.2 2.2 4.2-4.4" />
-                          <path d="M17.5 14v5" />
-                          <path d="M15 16.5h5" />
-                        </svg>
-                        <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#5B4DFF] flex items-center justify-center ring-2 ring-[#14161b]">
-                          <Crown className="w-2 h-2 text-white fill-white" />
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveRailItem('ai-assistant')}
-                        title="AI Assistant"
-                        aria-label="AI Assistant"
-                        className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'ai-assistant'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <Bot className="w-[18px] h-[18px] stroke-[1.75]" />
-                        <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#5B4DFF] flex items-center justify-center ring-2 ring-[#14161b]">
-                          <Crown className="w-2 h-2 text-white fill-white" />
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
                         onClick={() => {
                           setActiveRailItem('triggers');
                           setHtmlViewMode('logic');
@@ -3584,30 +3468,6 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                         }`}
                       >
                         <Palette className="w-[18px] h-[18px] stroke-[1.75]" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveRailItem('settings')}
-                        title="Settings"
-                        aria-label="Settings"
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                          activeRailItem === 'settings'
-                            ? 'bg-white/[0.07] border border-white/[0.14] text-white'
-                            : 'border border-transparent text-[#8b949e] hover:text-white hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <Settings className="w-[18px] h-[18px] stroke-[1.75]" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveRailItem('profile')}
-                        title="Account"
-                        aria-label="Account"
-                        className="mt-0.5 w-8 h-8 rounded-full bg-[#8c5a44] hover:bg-[#9c664e] text-white text-[12px] font-bold tracking-tight flex items-center justify-center transition-colors cursor-pointer"
-                      >
-                        DP
                       </button>
                     </div>
                   </div>
