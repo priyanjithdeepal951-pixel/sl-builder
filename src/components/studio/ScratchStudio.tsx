@@ -54,6 +54,9 @@ import {
   Folder,
   Move,
   SlidersHorizontal,
+  MoreVertical,
+  Wrench,
+  ChevronRight,
 } from 'lucide-react';
 import {
   BlockActionType,
@@ -267,7 +270,31 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
   const [copiedExport, setCopiedExport] = useState(false);
 
   // Dropdowns & Modals
-  const [openMenu, setOpenMenu] = useState<'lang' | 'file' | 'edit' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'lang' | 'file' | 'edit' | 'mobile-more' | null>(null);
+  const [layoutMode, setLayoutMode] = useState<'auto' | 'pc' | 'mobile'>('auto');
+  const [detectedMobile, setDetectedMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const isCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    return (
+      window.innerWidth < 768 ||
+      (isCoarse && window.innerHeight <= 520 && window.innerWidth < 960)
+    );
+  });
+  useEffect(() => {
+    const updateViewportMode = () => {
+      const isCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+      setDetectedMobile(
+        window.innerWidth < 768 ||
+          (isCoarse && window.innerHeight <= 520 && window.innerWidth < 960)
+      );
+    };
+    window.addEventListener('resize', updateViewportMode);
+    return () => window.removeEventListener('resize', updateViewportMode);
+  }, []);
+  const isMobileLayout =
+    layoutMode === 'mobile' ? true : layoutMode === 'pc' ? false : detectedMobile;
+  const [mobilePane, setMobilePane] = useState<'tools' | 'canvas' | 'preview' | 'ai'>('canvas');
+  const [mobileAddedBanner, setMobileAddedBanner] = useState<string | null>(null);
   const [showSectionModal, setShowSectionModal] = useState(false);
   const [showAddPageModal, setShowAddPageModal] = useState(false);
   const [newPageName, setNewPageName] = useState('');
@@ -635,6 +662,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
     setSelectedFlowId(built.logicFlows[0]?.id || null);
     setFormInputs({});
     if (htmlViewMode === 'logic') setHtmlViewMode('visual');
+    setMobilePane('canvas');
     onToast(
       `Created "${tpl.name}" page (/${slug}) with ${built.blocks.length} blocks!`,
       'success'
@@ -657,6 +685,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
     );
     if (built.blocks[0]) setSelectedBlockId(built.blocks[0].id);
     if (htmlViewMode === 'logic') setHtmlViewMode('visual');
+    setMobilePane('canvas');
     onToast(`Added ${tpl.name} sections to "${activePage?.name || 'Home'}"`, 'success');
   };
 
@@ -678,6 +707,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
     setSelectedFlowId(built.logicFlows[0]?.id || null);
     setFormInputs({});
     if (htmlViewMode === 'logic') setHtmlViewMode('visual');
+    setMobilePane('canvas');
     onToast(`Applied "${tpl.name}" template to "${activePage?.name || 'Home'}"`, 'success');
   };
 
@@ -693,6 +723,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
       return next;
     });
     setSelectedBlockId(created.id);
+    setMobileAddedBanner(lang === 'si' ? tpl.siName : tpl.name);
     onToast(`Added ${tpl.name}`, 'success');
   };
 
@@ -790,6 +821,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
     if (created.length > 0) {
       commitBlocks((prev) => [...prev, ...created]);
       setSelectedBlockId(created[created.length - 1].id);
+      setMobileAddedBanner(`${isFirebase ? 'Firebase' : 'Supabase'} (${created.length})`);
       appendConsoleLog(
         'success',
         `Added ${isFirebase ? 'Firebase' : 'Supabase'} block preset (${created.length} block${created.length > 1 ? 's' : ''}).`
@@ -864,6 +896,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
     commitBlocks((prev) => [...prev, created]);
     setSelectedBlockId(created.id);
     if (htmlViewMode === 'logic') setHtmlViewMode('visual');
+    setMobileAddedBanner(asset.name);
     onToast(`Added "${asset.name}" to canvas`, 'success');
   };
 
@@ -3023,7 +3056,11 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
   return (
     <div
-      className="h-screen w-screen flex flex-col bg-[#090B10] text-slate-100 overflow-hidden select-none relative z-20"
+      className={
+        isMobileLayout
+          ? 'h-[100dvh] w-full flex flex-col bg-[#090B10] text-slate-100 overflow-hidden select-none relative z-20'
+          : 'h-screen w-screen flex flex-col bg-[#090B10] text-slate-100 overflow-hidden select-none relative z-20'
+      }
       onClick={() => openMenu && setOpenMenu(null)}
     >
       <input
@@ -3035,243 +3072,493 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
       />
 
       {/* ================= 1. TOP BLACK BLOCKCRAFT STUDIO BAR ================= */}
-      <header className="h-12 bg-[#11151E] text-slate-100 px-3 flex items-center justify-between shrink-0 border-b border-white/10 shadow-md relative z-40">
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
-          {/* Back to Projects & BLOCKCRAFT STUDIO Wordmark */}
-          <button
-            type="button"
-            onClick={onBackToProjects}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 transition-colors text-xs font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
-            title="Back to Projects Hub"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-300" />
-            <span style={{ color: themeConfig.accentHex }} className="font-black tracking-wide">
-              BLOCKCRAFT STUDIO
-            </span>
-            <span className="hidden md:inline text-slate-300 font-semibold">WebStudio</span>
-          </button>
-
-          {/* Language Globe Dropdown */}
-          <div className="relative" onClick={(e) => e.stopPropagation()}>
+      {isMobileLayout ? (
+        <header className="h-12 bg-[#11151E] text-slate-100 px-2 flex items-center justify-between gap-2 shrink-0 border-b border-white/10 shadow-md relative z-40">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => setOpenMenu(openMenu === 'lang' ? null : 'lang')}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              title="Switch Language"
+              onClick={onBackToProjects}
+              className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 transition-colors text-xs font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+              title="Back to Projects Hub"
             >
-              <Globe className="w-4 h-4 text-slate-300" />
-              <span className="hidden sm:inline text-[11px]">{lang === 'en' ? 'EN' : 'සිං'}</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-slate-300" />
+              <span style={{ color: themeConfig.accentHex }} className="font-black tracking-wide">
+                STUDIO
+              </span>
             </button>
-            {openMenu === 'lang' && (
-              <div className="absolute left-0 mt-1 w-40 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1 text-xs z-50">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLang('en');
-                    setOpenMenu(null);
-                  }}
-                  className={`w-full text-left px-3 py-2 hover:bg-white/10 flex items-center justify-between ${
-                    lang === 'en' ? 'font-bold text-[#60A5FA]' : ''
-                  }`}
-                >
-                  <span>English</span>
-                  {lang === 'en' && <Check className="w-3.5 h-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLang('si');
-                    setOpenMenu(null);
-                  }}
-                  className={`w-full text-left px-3 py-2 hover:bg-white/10 flex items-center justify-between ${
-                    lang === 'si' ? 'font-bold text-[#60A5FA]' : ''
-                  }`}
-                >
-                  <span>සිංහල (Sinhala)</span>
-                  {lang === 'si' && <Check className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            )}
+
+            <input
+              type="text"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              aria-label="Project title"
+              className="min-w-0 flex-1 max-w-[180px] bg-[#090B10] hover:bg-[#0D1017] focus:bg-[#161B26] text-slate-100 placeholder-slate-500 rounded-md px-2 py-1 text-xs font-semibold border border-white/15 focus:border-[#4D97FF] outline-none transition-colors"
+            />
           </div>
 
-          {/* File Menu */}
-          <div className="relative" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {undoStack.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const last = undoStack[undoStack.length - 1];
+                  if (last) {
+                    setPages(last);
+                    setUndoStack((u) => u.slice(0, -1));
+                    onToast('Undid last change.', 'info');
+                  }
+                }}
+                title={`Undo (${undoStack.length})`}
+                className="p-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setOpenMenu(openMenu === 'file' ? null : 'file')}
-              className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              onClick={() => {
+                onUpdateProject({
+                  ...project,
+                  name: projectName,
+                  blocks: pages[0]?.blocks || [],
+                  pages,
+                  updatedAt: 'Just now',
+                });
+                onToast('All pages saved cleanly!', 'success');
+              }}
+              style={{ backgroundColor: themeConfig.accentHex }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:opacity-90 text-white text-xs font-semibold cursor-pointer transition-opacity whitespace-nowrap"
             >
-              {lang === 'si' ? 'ගොනුව' : 'File'}
+              <Save className="w-3.5 h-3.5" />
+              <span>{lang === 'si' ? 'සුරකින්න' : 'Save'}</span>
             </button>
-            {openMenu === 'file' && (
-              <div className="absolute left-0 mt-1 w-52 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1 text-xs z-50">
-                <button
-                  type="button"
-                  onClick={() => {
-                    commitBlocks(() => [...INITIAL_DEMO_BLOCKS]);
-                    setSelectedBlockId(INITIAL_DEMO_BLOCKS[0]?.id || null);
-                    setOpenMenu(null);
-                    onToast('Loaded default BlockCraft Studio blueprint.', 'info');
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[#60A5FA]" />
-                  <span>Load Default Blueprint</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
-                >
-                  <Upload className="w-3.5 h-3.5 text-[#60A5FA]" />
-                  <span>Import Blueprint (.json)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadBlueprint}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#60A5FA]" />
-                  <span>Export Blueprint (.json)</span>
-                </button>
-                <div className="my-1 border-t border-white/10" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu(null);
-                    onBackToProjects();
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2 text-slate-400 hover:text-white"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Projects Hub</span>
-                </button>
-              </div>
-            )}
-          </div>
 
-          {/* Edit Menu */}
-          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            {/* Mobile Overflow Studio Menu */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setOpenMenu(openMenu === 'mobile-more' ? null : 'mobile-more')}
+                aria-label="More studio actions"
+                className="p-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 cursor-pointer"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+              {openMenu === 'mobile-more' && (
+                <div className="absolute right-0 mt-1.5 w-60 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1.5 text-xs z-50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLayoutMode('pc');
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5 font-semibold text-sky-300"
+                  >
+                    <Monitor className="w-4 h-4" />
+                    <span>{lang === 'si' ? 'PC Version එකට මාරු වන්න' : 'Switch to PC Version'}</span>
+                  </button>
+                  <div className="my-1 border-t border-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportModal(true);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5 font-semibold text-emerald-300"
+                  >
+                    <Code2 className="w-4 h-4" />
+                    <span>{lang === 'si' ? 'කේතය Export කරන්න' : 'Export Code (HTML/React/JS)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSectionModal(true);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5"
+                  >
+                    <Lightbulb className="w-4 h-4 text-amber-300" />
+                    <span>{lang === 'si' ? 'Section Blueprints' : 'Section Kits & Blueprints'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLang((l) => (l === 'en' ? 'si' : 'en'));
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center justify-between"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Globe className="w-4 h-4 text-sky-400" />
+                      <span>{lang === 'si' ? 'භාෂාව: සිංහල' : 'Language: English'}</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-sky-300">
+                      {lang === 'en' ? '-> සිං' : '-> EN'}
+                    </span>
+                  </button>
+                  <div className="my-1 border-t border-white/10" />
+                  {selectedBlock && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDuplicateBlock(selectedBlock);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5"
+                    >
+                      <Copy className="w-4 h-4 text-[#60A5FA]" />
+                      <span>Duplicate Selected Block</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleResetSimulation();
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5"
+                  >
+                    <Zap className="w-4 h-4 text-amber-400" />
+                    <span>Reset Counters &amp; Form Data</span>
+                  </button>
+                  <div className="my-1 border-t border-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5"
+                  >
+                    <Upload className="w-4 h-4 text-slate-400" />
+                    <span>Import Blueprint (.json)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadBlueprint}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5"
+                  >
+                    <Download className="w-4 h-4 text-slate-400" />
+                    <span>Export Blueprint (.json)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowHelpModal(true);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5"
+                  >
+                    <HelpCircle className="w-4 h-4 text-slate-400" />
+                    <span>Quick Studio Guide</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+      ) : (
+        <header className="h-12 bg-[#11151E] text-slate-100 px-3 flex items-center justify-between gap-2 shrink-0 border-b border-white/10 shadow-md relative z-40">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {/* Back to Projects & BLOCKCRAFT STUDIO Wordmark */}
             <button
               type="button"
-              onClick={() => setOpenMenu(openMenu === 'edit' ? null : 'edit')}
-              className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              onClick={onBackToProjects}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 transition-colors text-xs font-extrabold tracking-tight cursor-pointer whitespace-nowrap"
+              title="Back to Projects Hub"
             >
-              {lang === 'si' ? 'සංස්කරණය' : 'Edit'}
+              <ArrowLeft className="w-3.5 h-3.5 text-slate-300" />
+              <span style={{ color: themeConfig.accentHex }} className="font-black tracking-wide">
+                BLOCKCRAFT STUDIO
+              </span>
+              <span className="text-slate-300 font-semibold">WebStudio</span>
             </button>
-            {openMenu === 'edit' && (
-              <div className="absolute left-0 mt-1 w-52 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1 text-xs z-50">
-                <button
-                  type="button"
-                  disabled={undoStack.length === 0}
-                  onClick={() => {
-                    const last = undoStack[undoStack.length - 1];
-                    if (last) {
-                      setPages(last);
-                      setUndoStack((u) => u.slice(0, -1));
-                      onToast('Undid last change.', 'info');
-                    }
-                    setOpenMenu(null);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 disabled:opacity-40 flex items-center gap-2"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-[#60A5FA]" />
-                  <span>Undo Edit ({undoStack.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedBlock) handleDuplicateBlock(selectedBlock);
-                    setOpenMenu(null);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
-                >
-                  <Copy className="w-3.5 h-3.5 text-[#60A5FA]" />
-                  <span>Duplicate Selected Block</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleResetSimulation();
-                    setOpenMenu(null);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
-                >
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Reset Counters & Toggles</span>
-                </button>
-              </div>
-            )}
+
+            {/* Language Globe Dropdown */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setOpenMenu(openMenu === 'lang' ? null : 'lang')}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                title="Switch Language"
+              >
+                <Globe className="w-4 h-4 text-slate-300" />
+                <span className="text-[11px]">{lang === 'en' ? 'EN' : 'සිං'}</span>
+              </button>
+              {openMenu === 'lang' && (
+                <div className="absolute left-0 mt-1 w-40 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1 text-xs z-50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLang('en');
+                      setOpenMenu(null);
+                    }}
+                    className={`w-full text-left px-3 py-2 hover:bg-white/10 flex items-center justify-between ${
+                      lang === 'en' ? 'font-bold text-[#60A5FA]' : ''
+                    }`}
+                  >
+                    <span>English</span>
+                    {lang === 'en' && <Check className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLang('si');
+                      setOpenMenu(null);
+                    }}
+                    className={`w-full text-left px-3 py-2 hover:bg-white/10 flex items-center justify-between ${
+                      lang === 'si' ? 'font-bold text-[#60A5FA]' : ''
+                    }`}
+                  >
+                    <span>සිංහල (Sinhala)</span>
+                    {lang === 'si' && <Check className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* File Menu */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setOpenMenu(openMenu === 'file' ? null : 'file')}
+                className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'si' ? 'ගොනුව' : 'File'}
+              </button>
+              {openMenu === 'file' && (
+                <div className="absolute left-0 mt-1 w-52 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1 text-xs z-50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      commitBlocks(() => [...INITIAL_DEMO_BLOCKS]);
+                      setSelectedBlockId(INITIAL_DEMO_BLOCKS[0]?.id || null);
+                      setOpenMenu(null);
+                      onToast('Loaded default BlockCraft Studio blueprint.', 'info');
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span>Load Default Blueprint</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span>Import Blueprint (.json)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadBlueprint}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span>Export Blueprint (.json)</span>
+                  </button>
+                  <div className="my-1 border-t border-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onBackToProjects();
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2 text-slate-400 hover:text-white"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Projects Hub</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Edit Menu */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setOpenMenu(openMenu === 'edit' ? null : 'edit')}
+                className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'si' ? 'සංස්කරණය' : 'Edit'}
+              </button>
+              {openMenu === 'edit' && (
+                <div className="absolute left-0 mt-1 w-52 bg-[#161B26] text-slate-200 rounded-xl shadow-2xl border border-white/15 py-1 text-xs z-50">
+                  <button
+                    type="button"
+                    disabled={undoStack.length === 0}
+                    onClick={() => {
+                      const last = undoStack[undoStack.length - 1];
+                      if (last) {
+                        setPages(last);
+                        setUndoStack((u) => u.slice(0, -1));
+                        onToast('Undid last change.', 'info');
+                      }
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 disabled:opacity-40 flex items-center gap-2"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span>Undo Edit ({undoStack.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedBlock) handleDuplicateBlock(selectedBlock);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span>Duplicate Selected Block</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleResetSimulation();
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-white/10 flex items-center gap-2"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Reset Counters & Toggles</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Section Kits Button */}
+            <button
+              type="button"
+              onClick={() => setShowSectionModal(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+              <span>{lang === 'si' ? 'කොටස් කට්ටල' : 'Blueprints'}</span>
+            </button>
+
+            {/* Editable Project Name */}
+            <input
+              type="text"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              aria-label="Project title"
+              className="w-40 xl:w-52 bg-[#090B10] hover:bg-[#0D1017] focus:bg-[#161B26] text-slate-100 placeholder-slate-500 rounded-md px-2.5 py-1 text-xs font-semibold border border-white/15 focus:border-[#4D97FF] outline-none transition-colors"
+            />
           </div>
 
-          {/* Section Kits Button */}
-          <button
-            type="button"
-            onClick={() => setShowSectionModal(true)}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <Lightbulb className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-            <span>{lang === 'si' ? 'කොටස් කට්ටල' : 'Blueprints'}</span>
-          </button>
-
-          {/* Editable Project Name */}
-          <input
-            type="text"
-            value={projectName}
-            onChange={(e) => setProjectName(e.target.value)}
-            aria-label="Project title"
-            className="ml-1 w-36 sm:w-52 bg-[#090B10] hover:bg-[#0D1017] focus:bg-[#161B26] text-slate-100 placeholder-slate-500 rounded-md px-2.5 py-1 text-xs font-semibold border border-white/15 focus:border-[#4D97FF] outline-none transition-colors"
-          />
-        </div>
-
-        {/* Right Header Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowExportModal(true)}
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <Code2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>{lang === 'si' ? 'කේතය' : 'Export Code'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onUpdateProject({
-                ...project,
-                name: projectName,
-                blocks: pages[0]?.blocks || [],
-                pages,
-                updatedAt: 'Just now',
-              });
-              onToast('All pages saved cleanly!', 'success');
-            }}
-            style={{ backgroundColor: themeConfig.accentHex }}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-md hover:opacity-90 text-white text-xs font-semibold cursor-pointer transition-opacity whitespace-nowrap"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{lang === 'si' ? 'සුරකින්න' : 'Save'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowHelpModal(true)}
-            className="p-1.5 rounded-full hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
-            title="WebStudio Quick Guide"
-          >
-            <HelpCircle className="w-5 h-5" />
-          </button>
-        </div>
-      </header>
+          {/* Right Header Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLayoutMode('mobile')}
+              title={lang === 'si' ? 'Mobile Studio එකට මාරු වන්න' : 'Switch to Mobile Studio'}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/6 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-sky-400" />
+              <span className="hidden xl:inline">{lang === 'si' ? 'Mobile' : 'Mobile'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowExportModal(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Code2 className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{lang === 'si' ? 'කේතය' : 'Export Code'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateProject({
+                  ...project,
+                  name: projectName,
+                  blocks: pages[0]?.blocks || [],
+                  pages,
+                  updatedAt: 'Just now',
+                });
+                onToast('All pages saved cleanly!', 'success');
+              }}
+              style={{ backgroundColor: themeConfig.accentHex }}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-md hover:opacity-90 text-white text-xs font-semibold cursor-pointer transition-opacity whitespace-nowrap"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{lang === 'si' ? 'සුරකින්න' : 'Save'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHelpModal(true)}
+              className="p-1.5 rounded-full hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+              title="WebStudio Quick Guide"
+            >
+              <HelpCircle className="w-5 h-5" />
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* ================= 3. MAIN WORKSPACE AREA ================= */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* LEFT EDITOR PANEL (Hidden only when Preview Stage is Fullscreen) */}
+      <div
+        className={
+          isMobileLayout
+            ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+            : 'flex-1 min-h-0 flex overflow-x-auto lg:overflow-hidden'
+        }
+      >
+        {/* LEFT EDITOR PANEL (Desktop: always visible unless Preview Stage Fullscreen; Mobile: shown for tools/canvas) */}
         {stageSize !== 'fullscreen' && (
-          <div className="flex-1 min-w-0 flex bg-[#0A0D13] border-r border-white/10">
+          <div
+            className={
+              isMobileLayout
+                ? `${
+                    mobilePane === 'tools' || mobilePane === 'canvas' ? 'flex' : 'hidden'
+                  } flex-1 min-w-0 min-h-0 flex-col bg-[#0A0D13]`
+                : 'flex-1 min-w-[600px] lg:min-w-0 min-h-0 flex bg-[#0A0D13] border-r border-white/10'
+            }
+          >
             {/* TAB 1: HTML (DOM Blocks & Visual Canvas + HTML Markup) */}
             {activeTab === 'html' && (
               <>
-                {/* 3a. Far-Left Studio Navigation Rail */}
+                {/* Mobile Horizontal Tool Switcher Strip */}
+                {isMobileLayout && mobilePane === 'tools' && (
+                  <div className="bg-[#14161b] border-b border-white/10 px-2 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0">
+                    {(
+                      [
+                        { id: 'widget-palette', label: lang === 'si' ? 'Widgets' : 'Widgets' },
+                        { id: 'storyboard', label: lang === 'si' ? 'Templates' : 'Templates' },
+                        { id: 'media-assets', label: lang === 'si' ? 'Media' : 'Media' },
+                        { id: 'page-selector', label: lang === 'si' ? 'Pages' : 'Pages' },
+                        { id: 'widget-tree', label: lang === 'si' ? 'Tree' : 'Layers' },
+                        { id: 'search', label: lang === 'si' ? 'Search' : 'Search' },
+                        { id: 'actions', label: lang === 'si' ? 'Logic' : 'Logic' },
+                        { id: 'cloud-sync', label: lang === 'si' ? 'Cloud' : 'Cloud' },
+                        { id: 'theme-palette', label: lang === 'si' ? 'Theme' : 'Theme' },
+                      ] as const
+                    ).map((tool) => {
+                      const active = activeRailItem === tool.id;
+                      return (
+                        <button
+                          key={`mob-rail-${tool.id}`}
+                          type="button"
+                          onClick={() => {
+                            setActiveRailItem(tool.id);
+                            if (tool.id === 'actions') {
+                              setHtmlViewMode('logic');
+                              setMobilePane('canvas');
+                            }
+                          }}
+                          className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors border ${
+                            active
+                              ? 'bg-[#2563EB] border-[#60A5FA]/50 text-white'
+                              : 'bg-[#1b1f27] border-white/10 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {tool.label}
+                          {tool.id === 'media-assets' && mediaAssets.length > 0 && ` (${mediaAssets.length})`}
+                          {tool.id === 'actions' && activeLogicFlows.length > 0 && ` (${activeLogicFlows.length})`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 3a. Far-Left Studio Navigation Rail (PC Version) */}
+                {!isMobileLayout && (
                 <aside className="w-[54px] bg-[#14161b] border-r border-white/[0.08] flex flex-col shrink-0 overflow-y-auto select-none">
                   <div className="flex-1 min-h-full py-2.5 flex flex-col items-center justify-between">
                     {/* Top & Middle Tool Icons */}
@@ -3472,9 +3759,18 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                     </div>
                   </div>
                 </aside>
+                )}
 
                 {/* 3b. Block Toolbox Palette */}
-                <aside className="w-[264px] lg:w-[278px] bg-[#181a1f] border-r border-white/[0.08] overflow-y-auto px-3 py-3 shrink-0 space-y-3 select-none">
+                <aside
+                  className={
+                    isMobileLayout
+                      ? `${
+                          mobilePane === 'tools' ? 'flex flex-col flex-1 w-full' : 'hidden'
+                        } bg-[#181a1f] overflow-y-auto px-3 py-3 shrink-0 space-y-3 select-none relative`
+                      : 'w-[264px] lg:w-[278px] bg-[#181a1f] border-r border-white/[0.08] overflow-y-auto px-3 py-3 shrink-0 space-y-3 select-none'
+                  }
+                >
                   {activeRailItem === 'widget-palette' ? (
                     <>
                       {/* FREQUENTLY USED ELEMENTS Section */}
@@ -4898,6 +5194,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                       onInspectBlock={(id) => {
                         setSelectedBlockId(id);
                         setHtmlViewMode('inspector');
+                        setMobilePane('canvas');
                       }}
                       onAddTemplateBlock={handleAddTemplateBlock}
                       onPaletteDragStart={handlePaletteDragStart}
@@ -4932,7 +5229,10 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                       }}
                       onAppendActionStep={handleAppendActionToActiveFlow}
                       onRunFlowTest={(flow) => executeSingleLogicFlow(flow, formInputs, 'Test')}
-                      onOpenLogicWorkspace={() => setHtmlViewMode('logic')}
+                      onOpenLogicWorkspace={() => {
+                        setHtmlViewMode('logic');
+                        setMobilePane('canvas');
+                      }}
                     />
                   )}
 
@@ -5086,6 +5386,47 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                       </div>
                     </>
                   )}
+
+                  {/* Mobile Quick-Jump Strip after adding blocks/templates/media */}
+                  {isMobileLayout && mobilePane === 'tools' && (blocks.length > 0 || mobileAddedBanner) && (
+                    <div className="sticky bottom-0 -mx-3 px-3 py-2.5 bg-[#121620]/95 backdrop-blur-md border-t border-white/15 flex items-center justify-between gap-2 z-20">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-white truncate">
+                          {mobileAddedBanner
+                            ? `${lang === 'si' ? 'එක් කළා:' : 'Added:'} ${mobileAddedBanner}`
+                            : `${activePage?.name || 'Home'} · ${blocks.length} blocks`}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {blocks.length} {lang === 'si' ? 'කොටස් Canvas හි ඇත' : 'elements on page'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileAddedBanner(null);
+                            if (htmlViewMode === 'logic') setHtmlViewMode('visual');
+                            setMobilePane('canvas');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold cursor-pointer flex items-center gap-1"
+                        >
+                          <span>Canvas</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileAddedBanner(null);
+                            setMobilePane('preview');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer flex items-center gap-1"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>Run</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </aside>
 
                 {/* 3c. Center Dotted Visual Blueprint Stack Canvas + HTML Toggle */}
@@ -5102,7 +5443,13 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                     }
                   }}
                   onDrop={handleCanvasDrop}
-                  className="flex-1 relative overflow-auto bg-[#0A0D13] flex flex-col"
+                  className={
+                    isMobileLayout
+                      ? `${
+                          mobilePane === 'canvas' ? 'flex' : 'hidden'
+                        } flex-1 min-w-0 relative overflow-auto bg-[#0A0D13] flex-col`
+                      : 'flex-1 min-w-[300px] relative overflow-auto bg-[#0A0D13] flex flex-col'
+                  }
                   style={{
                     backgroundImage:
                       htmlViewMode === 'visual'
@@ -5113,15 +5460,42 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                 >
                   {/* Top Canvas Mode Switcher + MS Word / PowerPoint / CapCut Ribbon */}
                   <div className="sticky top-0 z-10 bg-[#0A0D13]/95 backdrop-blur-xs border-b border-white/10">
-                    <div className="px-4 py-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-orange-400 font-semibold truncate">
-                        {activePage?.slug || 'index'}.html · {blocks.length} elements
-                      </span>
-                      <div className="flex items-center gap-1 bg-[#11151E] border border-white/10 rounded-lg p-0.5 text-[11px] shrink-0">
+                    <div
+                      className={
+                        isMobileLayout
+                          ? 'px-3 py-2 flex flex-col justify-between gap-2'
+                          : 'px-4 py-2 flex items-center justify-between gap-2'
+                      }
+                    >
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="text-[11px] font-mono text-orange-400 font-semibold truncate">
+                          {activePage?.slug || 'index'}.html · {blocks.length} elements
+                        </span>
+                        {isMobileLayout && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveRailItem('widget-palette');
+                              setMobilePane('tools');
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-[#2563EB] text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>{lang === 'si' ? 'එක් කරන්න' : 'Add Block'}</span>
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className={
+                          isMobileLayout
+                            ? 'flex items-center gap-1 bg-[#11151E] border border-white/10 rounded-lg p-0.5 text-[11px] overflow-x-auto max-w-full shrink-0'
+                            : 'flex items-center gap-1 bg-[#11151E] border border-white/10 rounded-lg p-0.5 text-[11px]'
+                        }
+                      >
                         <button
                           type="button"
                           onClick={() => setHtmlViewMode('visual')}
-                          className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                          className={`px-2.5 ${isMobileLayout ? 'py-1.5' : 'py-1'} rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                             htmlViewMode === 'visual'
                               ? 'bg-orange-500/20 text-orange-300'
                               : 'text-slate-400 hover:text-white'
@@ -5132,7 +5506,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => setHtmlViewMode('inspector')}
-                          className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                          className={`px-2.5 ${isMobileLayout ? 'py-1.5' : 'py-1'} rounded-md font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                             htmlViewMode === 'inspector'
                               ? 'bg-sky-500/20 text-sky-300'
                               : 'text-slate-400 hover:text-white'
@@ -5144,7 +5518,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => setHtmlViewMode('logic')}
-                          className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                          className={`px-2.5 ${isMobileLayout ? 'py-1.5' : 'py-1'} rounded-md font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                             htmlViewMode === 'logic'
                               ? 'bg-amber-500/20 text-amber-300'
                               : 'text-slate-400 hover:text-white'
@@ -5158,14 +5532,32 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => setHtmlViewMode('code')}
-                          className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                          className={`px-2.5 ${isMobileLayout ? 'py-1.5' : 'py-1'} rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                             htmlViewMode === 'code'
                               ? 'bg-orange-500/20 text-orange-300'
                               : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          &lt;&gt; HTML Code
+                          {isMobileLayout ? '<> HTML' : '<> HTML Code'}
                         </button>
+                        {isMobileLayout && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('css')}
+                              className="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 text-sky-300/80 hover:text-sky-200 hover:bg-sky-500/10"
+                            >
+                              CSS / Theme
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('js')}
+                              className="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 text-amber-300/80 hover:text-amber-200 hover:bg-amber-500/10"
+                            >
+                              JS / Code
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -5254,11 +5646,21 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                     </div>
                   ) : htmlViewMode === 'visual' ? (
                     <div
-                      className="min-h-full p-5 max-w-2xl w-full mx-auto space-y-2 origin-top"
+                      className={
+                        isMobileLayout
+                          ? 'min-h-full p-3 pb-20 max-w-2xl w-full mx-auto space-y-2.5 origin-top'
+                          : 'min-h-full p-5 max-w-2xl mx-auto space-y-2.5 origin-top'
+                      }
                       style={{ transform: `scale(${zoomLevel})` }}
                     >
                       {blocks.length === 0 ? (
                         <div
+                          onClick={() => {
+                            if (isMobileLayout) {
+                              setActiveRailItem('widget-palette');
+                              setMobilePane('tools');
+                            }
+                          }}
                           onDragOver={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -5328,14 +5730,20 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                                       : 'border-white/10 hover:border-white/25'
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between gap-2 mb-2">
+                                  <div
+                                    className={`flex ${
+                                      isMobileLayout ? 'flex-wrap' : ''
+                                    } items-center justify-between gap-2 mb-2`}
+                                  >
                                     <div className="flex items-center gap-2 min-w-0">
-                                      <span
-                                        title="Drag to reorder"
-                                        className="text-slate-500 hover:text-white cursor-grab active:cursor-grabbing shrink-0"
-                                      >
-                                        <GripVertical className="w-3.5 h-3.5" />
-                                      </span>
+                                      {!isMobileLayout && (
+                                        <span
+                                          title="Drag to reorder"
+                                          className="text-slate-500 hover:text-white cursor-grab active:cursor-grabbing shrink-0"
+                                        >
+                                          <GripVertical className="w-3.5 h-3.5" />
+                                        </span>
+                                      )}
                                       <span
                                         className="w-3 h-3 rounded-full shrink-0"
                                         style={{ backgroundColor: catMeta.color }}
@@ -5343,7 +5751,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                                       <span className="text-xs font-bold text-white truncate">
                                         {blk.name}
                                       </span>
-                                      <span className="text-[10px] font-mono text-slate-500">
+                                      <span className="text-[10px] font-mono text-slate-500 truncate">
                                         {blk.type}
                                       </span>
                                     </div>
@@ -5359,7 +5767,9 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                                           setHtmlViewMode('inspector');
                                         }}
                                         title="Open Pro Inspector (MS Word / PowerPoint / CapCut)"
-                                        className="px-1.5 py-1 rounded bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/25 text-sky-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                                        className={`${
+                                          isMobileLayout ? 'px-2 py-1.5' : 'px-1.5 py-1'
+                                        } rounded bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/25 text-sky-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer`}
                                       >
                                         <SlidersHorizontal className="w-3 h-3" />
                                         <span>Inspect</span>
@@ -5369,26 +5779,32 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                                         disabled={idx === 0}
                                         onClick={() => handleMoveBlock(blk.id, -1)}
                                         title="Move Up"
-                                        className="p-1 rounded bg-white/5 hover:bg-white/15 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                        className={`${
+                                          isMobileLayout ? 'p-1.5' : 'p-1'
+                                        } rounded bg-white/5 hover:bg-white/15 text-slate-300 disabled:opacity-30 cursor-pointer`}
                                       >
-                                        <ArrowUp className="w-3 h-3" />
+                                        <ArrowUp className={isMobileLayout ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
                                       </button>
                                       <button
                                         type="button"
                                         disabled={idx === blocks.length - 1}
                                         onClick={() => handleMoveBlock(blk.id, 1)}
                                         title="Move Down"
-                                        className="p-1 rounded bg-white/5 hover:bg-white/15 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                        className={`${
+                                          isMobileLayout ? 'p-1.5' : 'p-1'
+                                        } rounded bg-white/5 hover:bg-white/15 text-slate-300 disabled:opacity-30 cursor-pointer`}
                                       >
-                                        <ArrowDown className="w-3 h-3" />
+                                        <ArrowDown className={isMobileLayout ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteBlock(blk.id)}
                                         title="Delete Block"
-                                        className="p-1 rounded bg-white/5 hover:bg-rose-600/80 text-slate-300 hover:text-white cursor-pointer"
+                                        className={`${
+                                          isMobileLayout ? 'p-1.5' : 'p-1'
+                                        } rounded bg-white/5 hover:bg-rose-600/80 text-slate-300 hover:text-white cursor-pointer`}
                                       >
-                                        <Trash2 className="w-3 h-3" />
+                                        <Trash2 className={isMobileLayout ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
                                       </button>
                                     </div>
                                   </div>
@@ -5702,8 +6118,8 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                     </div>
                   )}
 
-                  {/* Floating Bottom-Right Zoom Controls */}
-                  {htmlViewMode === 'visual' && (
+                  {/* Floating Bottom-Right Zoom Controls (PC only) */}
+                  {htmlViewMode === 'visual' && !isMobileLayout && (
                     <div className="fixed bottom-4 right-[445px] lg:right-[515px] z-20 flex flex-col gap-1.5">
                       <button
                         type="button"
@@ -5737,15 +6153,34 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
             {/* TAB 2: CSS (PAGE COLOUR, LIVE ANIMATIONS, ELEMENT STYLING & styles.css) */}
             {activeTab === 'css' && (
-              <div className="flex-1 flex min-h-0 overflow-hidden bg-[#0A0D13]">
+              <div
+                className={
+                  isMobileLayout
+                    ? 'flex-1 flex flex-col min-h-0 overflow-hidden bg-[#0A0D13]'
+                    : 'flex-1 flex min-h-0 overflow-hidden bg-[#0A0D13]'
+                }
+              >
                 {/* Left CSS Controls & Element Selectors */}
-                <aside className="w-[225px] bg-[#11151E] border-r border-white/10 p-3 overflow-y-auto shrink-0 space-y-3">
+                <aside
+                  className={
+                    isMobileLayout
+                      ? 'w-full max-h-44 bg-[#11151E] border-b border-white/10 p-3 overflow-y-auto shrink-0 space-y-3'
+                      : 'w-[225px] bg-[#11151E] border-r border-white/10 p-3 overflow-y-auto shrink-0 space-y-3'
+                  }
+                >
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                    <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">
+                      {lang === 'si' ? 'පිටු සැකසුම් (CSS)' : 'Page & Live FX'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('html')}
+                      className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-[10px] font-semibold text-white cursor-pointer"
+                    >
+                      &larr; {lang === 'si' ? 'Blocks වෙත' : 'Blocks'}
+                    </button>
+                  </div>
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between pb-1 border-b border-white/10">
-                      <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">
-                        {lang === 'si' ? 'පිටු සැකසුම්' : 'Page & Live FX'}
-                      </span>
-                    </div>
                     <button
                       type="button"
                       onClick={() => setCssSection('page-style')}
@@ -6722,14 +7157,32 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
             {/* TAB 3: JAVASCRIPT (LOGIC BLOCKS, EVENT WIRING & script.js) */}
             {activeTab === 'js' && (
-              <div className="flex-1 flex min-h-0 overflow-hidden bg-[#0A0D13]">
+              <div
+                className={
+                  isMobileLayout
+                    ? 'flex-1 flex flex-col min-h-0 overflow-hidden bg-[#0A0D13]'
+                    : 'flex-1 flex min-h-0 overflow-hidden bg-[#0A0D13]'
+                }
+              >
                 {/* Left JS Logic & API Toolbox */}
-                <aside className="w-[235px] bg-[#11151E] border-r border-white/10 p-3 overflow-y-auto shrink-0 space-y-2.5">
-                  <div className="flex items-center justify-between pb-1 border-b border-white/10">
+                <aside
+                  className={
+                    isMobileLayout
+                      ? 'w-full max-h-44 bg-[#11151E] border-b border-white/10 p-3 overflow-y-auto shrink-0 space-y-2.5'
+                      : 'w-[235px] bg-[#11151E] border-r border-white/10 p-3 overflow-y-auto shrink-0 space-y-2.5'
+                  }
+                >
+                  <div className="flex items-center justify-between pb-1 border-b border-white/10 gap-2">
                     <span className="text-xs font-bold text-amber-300">JS Logic &amp; API</span>
-                    <span className="text-[10px] text-slate-500">Click to add</span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('html')}
+                      className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-[10px] font-semibold text-white cursor-pointer"
+                    >
+                      &larr; {lang === 'si' ? 'Blocks වෙත' : 'Blocks'}
+                    </button>
                   </div>
-                  <div className="flex flex-col gap-2">
+                  <div className={isMobileLayout ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'space-y-2'}>
                     {WEB_STUDIO_BLOCK_TEMPLATES.filter(
                       (t) => t.studioCategory === 'logic' || t.studioCategory === 'backend'
                     ).map((tpl) => {
@@ -8341,52 +8794,99 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
         {/* ================= 4. RIGHT COLUMN: LIVE STAGE + BLOCK INSPECTOR / LAYERS ================= */}
         <aside
-          className={`flex flex-col p-2 bg-[#0D1017] shrink-0 ${
-            stageSize === 'fullscreen'
-              ? 'flex-1 items-center justify-center'
-              : stageWidthClass
-          }`}
+          className={
+            isMobileLayout
+              ? `${
+                  mobilePane === 'preview' || mobilePane === 'ai' ? 'flex flex-1 w-full' : 'hidden'
+                } flex-col p-2 bg-[#0D1017] shrink-0 min-h-0`
+              : `flex flex-col p-2 bg-[#0D1017] shrink-0 min-h-0 ${
+                  stageSize === 'fullscreen' ? 'flex-1 items-center justify-center' : stageWidthClass
+                }`
+          }
         >
           {/* 4a. LIVE INTERACTIVE WEB PREVIEW STAGE */}
           <div
-            className={`w-full ${
-              stageSize === 'fullscreen'
-                ? viewport === 'desktop'
-                  ? 'h-full'
-                  : 'h-full max-w-5xl'
-                : 'h-[54%]'
-            } flex flex-col items-center justify-center bg-[#05070B] rounded-xl border border-white/15 overflow-hidden shadow-lg`}
+            className={
+              isMobileLayout
+                ? `w-full ${
+                    mobilePane === 'preview' ? 'flex flex-1 h-full' : 'hidden'
+                  } flex-col items-center justify-center bg-[#05070B] rounded-xl border border-white/15 overflow-hidden shadow-lg`
+                : `w-full flex flex-col items-center justify-center bg-[#05070B] rounded-xl border border-white/15 overflow-hidden shadow-lg ${
+                    stageSize === 'fullscreen'
+                      ? viewport === 'desktop'
+                        ? 'h-full'
+                        : 'h-full max-w-5xl'
+                      : 'h-[54%]'
+                  }`
+            }
           >
             {/* Browser Preview Frame respecting Desktop/Tablet/Mobile */}
             <div
-              className={`h-full flex flex-col bg-[#090B10] transition-all duration-300 overflow-hidden ${
-                viewport === 'mobile'
-                  ? stageSize === 'fullscreen'
-                    ? 'w-[390px] max-w-full border-x border-white/15'
-                    : 'w-[280px] border-x border-white/15'
-                  : viewport === 'tablet'
-                  ? stageSize === 'fullscreen'
-                    ? 'w-[768px] max-w-full border-x border-white/15'
-                    : 'w-[375px] border-x border-white/15'
-                  : 'w-full'
-              }`}
+              className={
+                isMobileLayout
+                  ? 'h-full w-full flex flex-col bg-[#090B10] transition-all duration-300 overflow-hidden'
+                  : `h-full flex flex-col bg-[#090B10] transition-all duration-300 overflow-hidden ${
+                      viewport === 'mobile'
+                        ? stageSize === 'fullscreen'
+                          ? 'w-[390px] max-w-full border-x border-white/15'
+                          : 'w-[280px] border-x border-white/15'
+                        : viewport === 'tablet'
+                        ? stageSize === 'fullscreen'
+                          ? 'w-[768px] max-w-full border-x border-white/15'
+                          : 'w-[375px] border-x border-white/15'
+                        : 'w-full'
+                    }`
+              }
             >
               {/* Slim Browser Bezel */}
-              <div className="h-7 bg-[#11151E] border-b border-white/10 px-3 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-1.5">
+              <div
+                className={
+                  isMobileLayout
+                    ? 'h-9 bg-[#11151E] border-b border-white/10 px-2.5 flex items-center justify-between gap-2 shrink-0'
+                    : 'h-7 bg-[#11151E] border-b border-white/10 px-3 flex items-center justify-between gap-2 shrink-0'
+                }
+              >
+                <div className="flex items-center gap-1.5 shrink-0">
                   <span className="w-2 h-2 rounded-full bg-rose-500/80" />
                   <span className="w-2 h-2 rounded-full bg-amber-500/80" />
                   <span className="w-2 h-2 rounded-full bg-emerald-500/80" />
                 </div>
-                <span className="text-[10px] font-mono text-slate-400 truncate max-w-[210px]">
-                  preview.blockcraft.app/{activePage?.slug === 'index' ? '' : activePage?.slug} · {viewport}
+                <span className="text-[10px] font-mono text-slate-400 truncate">
+                  /{activePage?.slug === 'index' ? '' : activePage?.slug} · {viewport}
                 </span>
-                <span className="text-[10px] font-mono text-emerald-400">Live</span>
+                {isMobileLayout ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleResetSimulation}
+                      title="Reset Live State"
+                      className="px-2 py-0.5 rounded bg-white/8 text-[10px] font-semibold text-slate-200 cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewPageName('');
+                        setShowAddPageModal(true);
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#2563EB] text-[10px] font-semibold text-white cursor-pointer"
+                    >
+                      + Page
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[10px] font-mono text-emerald-400">Live</span>
+                )}
               </div>
 
               {/* Multi-Page Route Bar inside Browser Frame when >1 pages */}
               {pages.length > 1 && (
-                <div className="px-2.5 py-1 bg-[#0C1018] border-b border-white/10 flex items-center gap-1 overflow-x-auto shrink-0">
+                <div
+                  className={`px-2.5 ${
+                    isMobileLayout ? 'py-1.5' : 'py-1'
+                  } bg-[#0C1018] border-b border-white/10 flex items-center gap-1 overflow-x-auto shrink-0`}
+                >
                   {pages.map((p) => {
                     const isActive = p.id === activePage?.id;
                     return (
@@ -8394,7 +8894,11 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => handleSelectPage(p.id)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`${
+                          isMobileLayout
+                            ? 'px-2.5 py-1 text-[10.5px]'
+                            : 'px-2 py-0.5 text-[10px]'
+                        } rounded font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                           isActive
                             ? 'bg-[#2563EB] text-white'
                             : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -8408,7 +8912,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
               )}
 
               {/* Scrollable Interactive Rendered App */}
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 overflow-y-auto overflow-x-hidden">
                 <WebPreviewRenderer
                   blocks={blocks}
                   selectedBlockId={selectedBlock?.id || null}
@@ -8449,14 +8953,53 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                   }
                 />
               </div>
+
+              {/* Mobile Quick-Action Bar for Selected Block in Live Preview */}
+              {isMobileLayout && selectedBlock && (
+                <div className="px-3 py-2 bg-[#11151E] border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-[11px] text-slate-300 truncate">
+                    Selected: <strong className="text-white">{selectedBlock.name}</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('html');
+                        setHtmlViewMode('inspector');
+                        setMobilePane('canvas');
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-sky-500/20 border border-sky-400/35 text-sky-200 text-[11px] font-semibold cursor-pointer"
+                    >
+                      Edit Style
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('html');
+                        setHtmlViewMode('logic');
+                        setMobilePane('canvas');
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-400/35 text-amber-200 text-[11px] font-semibold cursor-pointer"
+                    >
+                      Logic
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
           {/* 4b. BOTTOM BLOCK INSPECTOR + PAGE LAYERS COLUMN */}
           {stageSize !== 'fullscreen' && (
-            <div className="flex-1 min-h-0 flex gap-2 mt-2">
+            <div
+              className={
+                isMobileLayout
+                  ? `${mobilePane === 'ai' ? 'flex' : 'hidden'} flex-1 min-h-0 flex-col-reverse gap-2 mt-0`
+                  : 'flex-1 min-h-0 flex gap-2 mt-2'
+              }
+            >
               {/* Gemini AI Coding Agent Panel */}
-              <div className="flex-1 bg-[#11151E] rounded-xl border border-white/10 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 bg-[#11151E] rounded-xl border border-white/10 flex flex-col overflow-hidden">
                 <GeminiCodingAgentPanel
                   lang={lang}
                   projectName={projectName}
@@ -8474,31 +9017,59 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                 />
               </div>
 
-              {/* Right Narrow Pages Column (Multi-Page Website Manager) */}
-              <div className="w-[122px] bg-[#11151E] rounded-xl border border-white/10 flex flex-col justify-between p-2 relative shrink-0 overflow-hidden">
+              {/* Right Narrow Pages Column (Horizontal strip on Mobile, Vertical column on PC) */}
+              <div
+                className={
+                  isMobileLayout
+                    ? 'w-full bg-[#11151E] rounded-xl border border-white/10 flex flex-col justify-between p-2 relative shrink-0 overflow-hidden'
+                    : 'w-[122px] bg-[#11151E] rounded-xl border border-white/10 flex flex-col justify-between p-2 relative shrink-0 overflow-hidden'
+                }
+              >
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-200 pb-1.5 border-b border-white/10">
                   <span className="flex items-center gap-1">
                     <FileText className="w-3 h-3 text-[#60A5FA]" />
-                    <span>{lang === 'si' ? 'පිටු' : 'Pages'}</span>
+                    <span>{lang === 'si' ? 'පිටු (Pages)' : 'Pages'}</span>
                   </span>
-                  <span className="font-mono text-slate-400">{pages.length}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-slate-400">{pages.length}</span>
+                    {isMobileLayout && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewPageName('');
+                          setShowAddPageModal(true);
+                        }}
+                        className="px-2 py-0.5 rounded bg-[#2563EB] text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        + New
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto space-y-1.5 py-1.5">
+                <div
+                  className={
+                    isMobileLayout
+                      ? 'flex overflow-x-auto gap-1.5 py-1.5'
+                      : 'flex-1 overflow-y-auto space-y-1.5 py-1.5'
+                  }
+                >
                   {pages.map((p) => {
                     const active = p.id === activePage?.id;
                     return (
                       <div
                         key={p.id}
                         onClick={() => handleSelectPage(p.id)}
-                        className={`group w-full px-2 py-1.5 rounded-lg border text-[10px] cursor-pointer transition-colors flex items-center justify-between gap-1 ${
+                        className={`group ${
+                          isMobileLayout ? 'shrink-0 px-2.5 py-1.5' : 'px-2 py-1.5'
+                        } rounded-lg border text-[10px] cursor-pointer transition-colors flex items-center justify-between gap-1 ${
                           active
                             ? 'bg-[#1E2B45] border-[#4C97FF] text-white'
                             : 'bg-[#161B26] border-white/5 text-slate-400 hover:text-white hover:border-white/15'
                         }`}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
                             <span
                               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                 active ? 'bg-[#60A5FA]' : 'bg-slate-500'
@@ -8506,9 +9077,11 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                             />
                             <span className="font-semibold truncate">{p.name}</span>
                           </div>
-                          <p className="text-[9px] font-mono text-slate-500 truncate pl-3">
-                            /{p.slug} · {p.blocks.length}
-                          </p>
+                          {!isMobileLayout && (
+                            <p className="text-[9px] font-mono text-slate-500 truncate pl-2.5">
+                              /{p.slug} · {p.blocks.length}
+                            </p>
+                          )}
                         </div>
                         {pages.length > 1 && (
                           <button
@@ -8518,7 +9091,9 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                               handleDeletePage(p.id);
                             }}
                             title="Delete Page"
-                            className="opacity-60 hover:opacity-100 text-slate-400 hover:text-rose-400 p-0.5 cursor-pointer shrink-0"
+                            className={`${
+                              isMobileLayout ? 'opacity-75' : 'opacity-0 group-hover:opacity-100'
+                            } text-slate-400 hover:text-rose-400 p-0.5 cursor-pointer shrink-0`}
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -8528,30 +9103,140 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                   })}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewPageName('');
-                    setShowAddPageModal(true);
-                  }}
-                  title={lang === 'si' ? 'අලුත් පිටුවක් එක් කරන්න' : 'Add New Page'}
-                  className="mt-1 w-full h-8 rounded-lg bg-[#2563EB] hover:bg-[#3B82F6] text-white flex items-center justify-center gap-1 cursor-pointer shrink-0 text-[11px] font-semibold"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
+                {!isMobileLayout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPageName('');
+                      setShowAddPageModal(true);
+                    }}
+                    title={lang === 'si' ? 'අලුත් පිටුවක් එක් කරන්න' : 'Add New Page'}
+                    className="mt-1 w-full h-8 rounded-lg bg-[#2563EB] hover:bg-[#3B82F6] text-white flex items-center justify-center gap-1 cursor-pointer shrink-0 text-[11px] font-semibold"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           )}
         </aside>
       </div>
 
+      {/* ================= MOBILE BOTTOM THUMB DOCK (Mobile Version Only) ================= */}
+      {isMobileLayout && (
+        <nav
+          aria-label="Mobile Studio Navigation"
+          className="shrink-0 bg-[#11151E]/95 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom)] z-40"
+        >
+          <div className="grid grid-cols-5 h-14">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('html');
+                setStageSize('normal');
+                setMobilePane('tools');
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                mobilePane === 'tools' ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Wrench
+                className="w-4 h-4"
+                style={mobilePane === 'tools' ? { color: themeConfig.accentHex } : undefined}
+              />
+              <span className="text-[10px] font-semibold tracking-tight">
+                {lang === 'si' ? 'මෙවලම්' : 'Tools'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('html');
+                setStageSize('normal');
+                if (htmlViewMode === 'logic') setHtmlViewMode('visual');
+                setMobilePane('canvas');
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                mobilePane === 'canvas' && (activeTab !== 'html' || htmlViewMode !== 'logic')
+                  ? 'text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Layers
+                className="w-4 h-4"
+                style={
+                  mobilePane === 'canvas' && (activeTab !== 'html' || htmlViewMode !== 'logic')
+                    ? { color: themeConfig.accentHex }
+                    : undefined
+                }
+              />
+              <span className="text-[10px] font-semibold tracking-tight">
+                {lang === 'si' ? 'කැන්වස්' : 'Canvas'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('html');
+                setStageSize('normal');
+                setHtmlViewMode('logic');
+                setMobilePane('canvas');
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                mobilePane === 'canvas' && activeTab === 'html' && htmlViewMode === 'logic'
+                  ? 'text-amber-300'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Zap className="w-4 h-4" />
+              <span className="text-[10px] font-semibold tracking-tight">
+                {lang === 'si' ? 'ලොජික්' : 'Logic'}
+              </span>
+              {activeLogicFlows.length > 0 && (
+                <span className="absolute top-1.5 right-3 min-w-[14px] h-[14px] px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-extrabold flex items-center justify-center leading-none">
+                  {activeLogicFlows.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobilePane('preview')}
+              className={`flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                mobilePane === 'preview' ? 'text-emerald-300' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Play className="w-4 h-4" />
+              <span className="text-[10px] font-semibold tracking-tight">
+                {lang === 'si' ? 'පෙරදසුන' : 'Preview'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobilePane('ai')}
+              className={`flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                mobilePane === 'ai' ? 'text-sky-300' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span className="text-[10px] font-semibold tracking-tight">
+                {lang === 'si' ? 'AI / පිටු' : 'AI Agent'}
+              </span>
+            </button>
+          </div>
+        </nav>
+      )}
+
       {/* ================= MODALS ================= */}
 
       {/* Prebuilt Section Kit Modal */}
       {showSectionModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#121620] rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-white/15">
-            <div className="bg-[#181E2B] border-b border-white/10 text-white px-5 py-3 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-[#121620] rounded-2xl max-w-lg w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden border border-white/15">
+            <div className="bg-[#181E2B] border-b border-white/10 text-white px-4 sm:px-5 py-3 flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold">Add BlockCraft Studio Section Bundle</h3>
               <button
                 type="button"
@@ -8561,7 +9246,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#0B0E14]">
+            <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#0B0E14] overflow-y-auto">
               {SECTION_BUNDLES.map((bundle) => (
                 <button
                   key={bundle.id}
@@ -8574,6 +9259,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                     commitBlocks((prev) => [...prev, ...addedBlocks]);
                     if (addedBlocks[0]) setSelectedBlockId(addedBlocks[0].id);
                     setShowSectionModal(false);
+                    setMobilePane('canvas');
                     onToast(`Added ${bundle.name} section!`, 'success');
                   }}
                   className="p-4 bg-[#161B26] rounded-xl border border-white/10 hover:border-[#4C97FF] text-left transition-all cursor-pointer"
@@ -8596,9 +9282,9 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
       {/* Add New Website Page Modal */}
       {showAddPageModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#121620] rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-white/15">
-            <div className="bg-[#181E2B] border-b border-white/10 text-white px-5 py-3 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-[#121620] rounded-2xl max-w-lg w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden border border-white/15">
+            <div className="bg-[#181E2B] border-b border-white/10 text-white px-4 sm:px-5 py-3 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-[#60A5FA]" />
                 <h3 className="text-sm font-bold">
@@ -8614,7 +9300,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
               </button>
             </div>
 
-            <div className="p-5 space-y-4 bg-[#0B0E14]">
+            <div className="p-4 sm:p-5 space-y-4 bg-[#0B0E14] overflow-y-auto">
               <div className="space-y-1.5 text-xs">
                 <label className="text-slate-400 font-semibold block">
                   {lang === 'si' ? 'පිටුවේ නම (Page Name)' : 'Page Name (e.g. About, Pricing, Contact)'}
@@ -8672,19 +9358,19 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
       {/* Multi-Format Export Code Modal */}
       {showExportModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#121620] rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden border border-white/15 flex flex-col max-h-[85vh]">
-            <div className="bg-[#181E2B] border-b border-white/10 text-white px-5 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Code2 className="w-4 h-4 text-emerald-400" />
-                <h3 className="text-sm font-bold">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-[#121620] rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden border border-white/15 flex flex-col max-h-[90dvh]">
+            <div className="bg-[#181E2B] border-b border-white/10 text-white px-4 sm:px-5 py-3 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Code2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <h3 className="text-xs sm:text-sm font-bold truncate">
                   Export Code — {projectName} ({activePage?.name || 'Home'} / {activePage?.slug || 'index'}.html)
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowExportModal(false)}
-                className="p-1 hover:bg-white/10 rounded-lg cursor-pointer"
+                className="p-1 hover:bg-white/10 rounded-lg cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

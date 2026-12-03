@@ -181,7 +181,7 @@ export const ProInspectorRibbon: React.FC<ProInspectorRibbonProps> = ({
   const currentPx = s.fontSizePx || 18;
 
   return (
-    <div className="px-3 py-1.5 border-t border-white/5 bg-[#0F131C] flex flex-wrap items-center gap-1.5 text-[10.5px]">
+    <div className="px-2.5 sm:px-3 py-1.5 border-t border-white/5 bg-[#0F131C] flex flex-nowrap sm:flex-wrap overflow-x-auto items-center gap-1.5 text-[10.5px]">
       {/* Font Selector */}
       <select
         value={s.customFontName || ''}
@@ -388,7 +388,7 @@ export const ProInspectorRibbon: React.FC<ProInspectorRibbonProps> = ({
         <button
           type="button"
           onClick={onOpenFullInspector}
-          className="ml-auto h-6 px-2 rounded bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold flex items-center gap-1 cursor-pointer"
+          className="ml-auto h-6 px-2 rounded bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
         >
           <SlidersHorizontal className="w-3 h-3" />
           <span>{lang === 'si' ? 'සියලුම Options' : 'All Options'}</span>
@@ -516,15 +516,15 @@ export const ProBlockInspector: React.FC<ProBlockInspectorProps> = ({
   return (
     <div className="p-4 max-w-3xl w-full mx-auto space-y-3 text-xs text-slate-200 pb-16">
       {/* Top Selected Element Bar */}
-      <div className="rounded-xl bg-[#131822] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="rounded-xl bg-[#131822] border border-white/10 p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1 w-full sm:w-auto">
           <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-400/30 text-[10px] font-mono text-sky-300 shrink-0">
             {selectedBlock.type}
           </span>
           <select
             value={selectedBlock.id}
             onChange={(e) => onSelectBlock(e.target.value)}
-            className="bg-[#090B10] border border-white/15 rounded-lg px-2.5 py-1 text-xs font-bold text-white outline-none focus:border-blue-500 max-w-[240px] truncate cursor-pointer"
+            className="bg-[#090B10] border border-white/15 rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold text-white outline-none focus:border-blue-500 flex-1 min-w-0 max-w-full sm:max-w-[240px] truncate cursor-pointer"
           >
             {blocks.map((b, idx) => (
               <option key={b.id} value={b.id}>

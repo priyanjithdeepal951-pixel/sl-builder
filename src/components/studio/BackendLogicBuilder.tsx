@@ -1119,8 +1119,8 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
       </div>
 
       {/* Main Scratch-Style Block Workspace */}
-      <div className="flex-1 overflow-y-auto p-5">
-        <div className="max-w-2xl mx-auto space-y-5">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-5 pb-16 sm:pb-6">
+        <div className="max-w-2xl mx-auto space-y-4 sm:space-y-5">
           {!activeFlow ? (
             <div className="rounded-2xl bg-[#121620] border border-white/10 p-6 text-center space-y-4">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
@@ -1170,14 +1170,14 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
           ) : (
             <>
               {/* Active Flow Header Bar */}
-              <div className="rounded-xl bg-[#121620] border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
+              <div className="rounded-xl bg-[#121620] border border-white/10 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
                   <span className="text-[11px] font-medium text-slate-400 shrink-0">Flow Name:</span>
                   <input
                     type="text"
                     value={activeFlow.name}
                     onChange={(e) => onUpdateFlow({ ...activeFlow, name: e.target.value })}
-                    className="flex-1 min-w-[140px] px-2.5 py-1 rounded-md bg-[#090B10] border border-white/15 focus:border-amber-400 text-xs font-bold text-white outline-none"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 sm:py-1 rounded-md bg-[#090B10] border border-white/15 focus:border-amber-400 text-xs font-bold text-white outline-none"
                   />
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1256,7 +1256,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                             : candidates[0]?.id || 'any',
                         });
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#0B0F17] text-amber-200 border border-black/30 text-xs font-semibold outline-none cursor-pointer"
+                      className="w-full sm:w-auto max-w-full px-2.5 py-1.5 rounded-lg bg-[#0B0F17] text-amber-200 border border-black/30 text-xs font-semibold outline-none cursor-pointer"
                     >
                       {LOGIC_TRIGGERS.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -1274,7 +1274,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                             triggerKey: e.target.value as 'Enter' | 'Space' | 'Escape',
                           })
                         }
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0B0F17] text-amber-200 border border-black/30 text-xs font-semibold outline-none cursor-pointer"
+                        className="w-full sm:w-auto max-w-full px-2.5 py-1.5 rounded-lg bg-[#0B0F17] text-amber-200 border border-black/30 text-xs font-semibold outline-none cursor-pointer"
                       >
                         <option value="Enter">Key: Enter</option>
                         <option value="Space">Key: Space</option>
@@ -1288,7 +1288,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                           onChange={(e) =>
                             onUpdateFlow({ ...activeFlow, targetBlockId: e.target.value })
                           }
-                          className="px-2.5 py-1.5 rounded-lg bg-[#0B0F17] text-white border border-black/30 text-xs font-semibold outline-none cursor-pointer max-w-[260px]"
+                          className="w-full sm:w-auto max-w-full sm:max-w-[260px] px-2.5 py-1.5 rounded-lg bg-[#0B0F17] text-white border border-black/30 text-xs font-semibold outline-none cursor-pointer"
                         >
                           <option value="any">Any Matching Widget on Page</option>
                           {triggerWidgets.map((w) => (
@@ -1320,7 +1320,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                 </div>
 
                 {/* 2. OPTIONAL PURPLE IF CONDITION BLOCK */}
-                <div className="pt-2 pl-4 pr-1">
+                <div className="pt-2 pl-2 sm:pl-4 pr-0 sm:pr-1">
                   {!activeFlow.condition?.enabled ? (
                     <div className="flex items-center gap-2 py-1.5">
                       <div className="w-0.5 h-5 bg-white/20 ml-3" />
@@ -1403,7 +1403,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                                 },
                               })
                             }
-                            className="px-2 py-1 rounded bg-[#0B0F17] text-white border border-white/20 text-[11px] font-semibold outline-none cursor-pointer max-w-[190px]"
+                            className="px-2 py-1 rounded bg-[#0B0F17] text-white border border-white/20 text-[11px] font-semibold outline-none cursor-pointer max-w-full sm:max-w-[190px]"
                           >
                             {uiWidgets.map((w) => (
                               <option key={w.id} value={w.id}>
@@ -1474,7 +1474,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                 </div>
 
                 {/* 3. STACKED ACTION PUZZLE BLOCKS */}
-                <div className="space-y-2.5 pt-1 pl-4">
+                <div className="space-y-2.5 pt-1 pl-2 sm:pl-4">
                   {activeFlow.steps.length === 0 ? (
                     <div className="p-4 rounded-xl bg-[#131822] border border-dashed border-white/15 text-center space-y-2">
                       <p className="text-xs text-slate-300">
@@ -1495,11 +1495,11 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                             backgroundColor: meta.color,
                             borderColor: meta.borderColor,
                           }}
-                          className="relative rounded-xl border-2 p-3.5 shadow-md space-y-2.5"
+                          className="relative rounded-xl border-2 p-3 sm:p-3.5 shadow-md space-y-2.5"
                         >
                           {/* Top Scratch Connector Row */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <span className="w-5 h-5 rounded-md bg-black/25 text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
                                 {sIdx + 1}
                               </span>
@@ -1526,7 +1526,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                                     delayMs: step.delayMs ?? nextDefaults.delayMs,
                                   });
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-[#090D16] text-white border border-black/30 text-xs font-bold outline-none cursor-pointer"
+                                className="flex-1 min-w-0 max-w-full px-2.5 py-1 rounded-lg bg-[#090D16] text-white border border-black/30 text-xs font-bold outline-none cursor-pointer"
                               >
                                 {ACTION_BLOCK_CATALOG.map((cat) => (
                                   <option key={cat.action} value={cat.action}>
@@ -1599,7 +1599,7 @@ export const BackendLogicWorkspace: React.FC<WorkspaceProps> = ({
                                   onChange={(e) =>
                                     handleUpdateStep(step.id, { targetBlockId: e.target.value })
                                   }
-                                  className="px-2.5 py-1 rounded-lg bg-[#090D16] text-white border border-black/30 text-xs font-semibold outline-none cursor-pointer max-w-[230px]"
+                                  className="max-w-full sm:max-w-[230px] px-2.5 py-1 rounded-lg bg-[#090D16] text-white border border-black/30 text-xs font-semibold outline-none cursor-pointer"
                                 >
                                   <option value="">Auto / First Matching Widget</option>
                                   {uiWidgets.map((w) => (
