@@ -9686,9 +9686,9 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
 
             {exportTarget === 'html' && exportVerifyState === 'error' && exportVerifyError && (
               <div className="px-4 py-2.5 bg-[#1C1215] border-b border-rose-500/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2 text-xs text-rose-300 min-w-0">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span className="truncate">{exportVerifyError}</span>
+                <div className="flex items-start gap-2 text-xs text-rose-300 min-w-0 flex-1">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span className="break-words leading-snug">{exportVerifyError}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button

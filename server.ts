@@ -276,7 +276,7 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  const agentJsonParser = express.json({ limit: '2mb' });
 
   app.get('/api/gemini/health', (_req: Request, res: Response) => {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -284,7 +284,7 @@ async function startServer() {
     res.json({ ok: true, configured, model: GEMINI_MODEL });
   });
 
-  app.post('/api/gemini/agent', async (req: Request, res: Response) => {
+  app.post('/api/gemini/agent', agentJsonParser, async (req: Request, res: Response) => {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || !apiKey.trim() || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(503).json({
@@ -543,8 +543,8 @@ Strict output rules:
     }
 
     const htmlSlice =
-      generatedHtml.length > 90_000
-        ? `${generatedHtml.slice(0, 90_000)}\n<!-- [truncated for audit] -->`
+      generatedHtml.length > 60_000
+        ? `${generatedHtml.slice(0, 60_000)}\n<!-- [truncated for audit] -->`
         : generatedHtml;
 
     inputParts.push({
@@ -666,6 +666,23 @@ Strict output rules:
 
     const mapped = mapGeminiError(lastErr);
     res.status(mapped.status).json({ error: mapped.message });
+  });
+
+  // Always return JSON (never HTML) for body-parser errors on /api routes
+  app.use((err: { type?: string; status?: number; message?: string }, req: Request, res: Response, next: express.NextFunction) => {
+    if (req.path.startsWith('/api/') && err) {
+      if (err.type === 'entity.too.large' || err.status === 413) {
+        res.status(413).json({
+          error: 'Preview screenshot or HTML payload is too large (HTTP 413). Please try a smaller page or download Baseline HTML.',
+        });
+        return;
+      }
+      if (err.type === 'entity.parse.failed' || err.status === 400) {
+        res.status(400).json({ error: 'Invalid JSON request payload.' });
+        return;
+      }
+    }
+    next(err);
   });
 
   if (process.env.NODE_ENV !== 'production') {
