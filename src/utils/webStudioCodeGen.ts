@@ -173,10 +173,64 @@ function getInlineLayoutCss(b: CanvasBlock): string {
   if (tParts.length > 0) {
     parts.push(`transform:${tParts.join(' ')};`);
   }
+  const animMap: Record<string, { name: string; loop: boolean }> = {
+    'fade-in': { name: 'slBlkFadeIn', loop: false },
+    'slide-up': { name: 'slBlkSlideUp', loop: false },
+    'slide-down': { name: 'slBlkSlideDown', loop: false },
+    'slide-left': { name: 'slBlkSlideLeft', loop: false },
+    'slide-right': { name: 'slBlkSlideRight', loop: false },
+    'zoom-in': { name: 'slBlkZoomIn', loop: false },
+    bounce: { name: 'slBlkBounce', loop: true },
+    pulse: { name: 'slBlkPulse', loop: true },
+    float: { name: 'slBlkFloat', loop: true },
+    'glow-pulse': { name: 'slBlkGlowPulse', loop: true },
+  };
+  const animSpec =
+    b.style?.animationPreset && b.style.animationPreset !== 'none'
+      ? animMap[b.style.animationPreset]
+      : undefined;
+  if (animSpec) {
+    const animDur = b.style?.animationDurationMs || (animSpec.loop ? 2000 : 550);
+    parts.push(
+      `animation:${animSpec.name} ${animDur}ms ${animSpec.loop ? 'ease-in-out infinite' : 'cubic-bezier(0.22,1,0.36,1) both'};`
+    );
+  }
   if (b.style?.isHidden) {
     parts.push('display:none;');
   }
   return parts.join('');
+}
+
+function getHoverEffectClass(b: CanvasBlock): string {
+  const effect = b.style?.hoverEffect;
+  if (!effect || effect === 'none') return '';
+  if (effect === 'lift' || effect === 'scale' || effect === 'glow' || effect === 'tilt') {
+    return `sl-hover-${effect}`;
+  }
+  return '';
+}
+
+function getSafeUrlForAttr(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('http://') ||
+    lower.startsWith('https://') ||
+    lower.startsWith('data:image/') ||
+    lower.startsWith('data:video/') ||
+    lower.startsWith('data:audio/') ||
+    lower.startsWith('data:application/pdf') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('/') ||
+    lower.startsWith('./') ||
+    lower.startsWith('../') ||
+    lower.startsWith('#')
+  ) {
+    return trimmed;
+  }
+  return '';
 }
 
 function buildLiveAnimationCssAndHtml(pageStyle?: PageStyleSettings): {
@@ -616,9 +670,49 @@ export function generateHtmlExport(
   const renderChildHtml = (child: CanvasBlock, extraCss = ''): string => {
     const cText = escapeHtml(child.content || child.name);
     const cSub = child.subtitle ? escapeHtml(child.subtitle) : '';
-    const bgCss = child.style?.customBgHex ? `background-color:${child.style.customBgHex};` : '';
-    const txtCss = child.style?.customTextHex ? `color:${child.style.customTextHex};` : '';
-    const styleAttr = bgCss || txtCss || extraCss ? ` style="${bgCss}${txtCss}${extraCss}"` : '';
+    const cFont = child.style?.customFontName || getCssFontFamily(child.style?.fontFamily);
+    const cWeight = getCssFontWeight(
+      child.style?.fontWeight,
+      child.type === 'ui-paragraph' ? '400' : '600'
+    );
+    const cAlign = child.style?.textAlign || 'left';
+    const cColor = getCssColor(child.style?.textColor, child.style?.customTextHex, defaultPrimaryColor);
+    const cSubColor = child.style?.subtitleColorHex || defaultMutedColor;
+    const cBg = child.style?.bgGradient || getCssBgColor(child.style?.bgColor, child.style?.customBgHex);
+    const cRadius =
+      typeof child.style?.borderRadiusPx === 'number'
+        ? `border-radius:${child.style.borderRadiusPx}px;`
+        : '';
+    const cPad =
+      typeof child.style?.paddingPx === 'number' ? `padding:${child.style.paddingPx}px;` : '';
+    const cBorder = `${child.style?.borderColor ? `border-color:${child.style.borderColor};` : ''}${
+      typeof child.style?.borderWidthPx === 'number'
+        ? `border-width:${child.style.borderWidthPx}px;`
+        : ''
+    }${child.style?.borderStyle ? `border-style:${child.style.borderStyle};` : ''}`;
+    const cShadow = child.style?.boxShadow ? `box-shadow:${child.style.boxShadow};` : '';
+    const cSize =
+      typeof child.style?.fontSizePx === 'number' && child.style.fontSizePx > 0
+        ? `font-size:${child.style.fontSizePx}px;`
+        : '';
+    const cTextFx = `${
+      child.style?.textGradient
+        ? `background-image:${child.style.textGradient};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;`
+        : `color:${cColor};`
+    }${cSize}${child.style?.fontStyle ? `font-style:${child.style.fontStyle};` : ''}${
+      child.style?.textDecoration && child.style.textDecoration !== 'none'
+        ? `text-decoration:${child.style.textDecoration};`
+        : ''
+    }${
+      child.style?.textTransform && child.style.textTransform !== 'none'
+        ? `text-transform:${child.style.textTransform};`
+        : ''
+    }${child.style?.textShadow ? `text-shadow:${child.style.textShadow};` : ''}`;
+    const cSurfaceCss = `font-family:${cFont};text-align:${cAlign};${
+      cBg ? `background:${cBg};` : ''
+    }${cRadius}${cPad}${cBorder}${cShadow}${getInlineLayoutCss(child)}${extraCss}`;
+    const cHover = getHoverEffectClass(child);
+    const cRadiusClass = child.style?.borderRadius || 'rounded-lg';
 
     if (child.type === 'ui-spacer') {
       const sz = child.spacerSize ?? 16;
@@ -635,22 +729,72 @@ export function generateHtmlExport(
       )} solid ${escapeHtml(child.style?.borderColor || 'rgba(255,255,255,0.22)')};min-height:28px;align-self:stretch;margin:0 4px;"></div>`;
     }
     if (child.type === 'ui-button') {
-      return `<button type="button" onclick="slShowToast(${escapeHtml(
-        JSON.stringify(child.actionPayload || cText)
-      )})" style="background-color:${escapeHtml(
-        child.style?.customBgHex || resolvedAccent
-      )};${txtCss}${extraCss}" class="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer">${cText}</button>`;
+      const targetPage = pages?.find((p) => p.id === child.targetPageId);
+      const targetHref = targetPage ? `${escapeHtml(targetPage.slug)}.html` : '';
+      return `<button type="button" data-block-id="${escapeHtml(child.id)}" data-action="${escapeHtml(
+        child.action || ''
+      )}" data-target="${escapeHtml(child.targetId || '')}" data-target-page="${targetHref}" data-payload="${escapeHtml(
+        child.actionPayload || cText
+      )}" style="background:${escapeHtml(
+        cBg || resolvedAccent
+      )};font-weight:${cWeight};${cTextFx}${cRadius}${cPad}${cShadow}${extraCss}" class="sl-action-btn px-4 py-2 ${cRadiusClass} text-xs text-white cursor-pointer${cHover}">${cText}</button>`;
     }
     if (child.type === 'ui-image') {
-      return child.imageUrl
-        ? `<img src="${escapeHtml(child.imageUrl)}" alt="${cText}"${styleAttr} class="w-full h-28 object-cover rounded-lg" />`
-        : `<div${styleAttr} class="h-24 rounded-lg bg-slate-900 border border-white/10 flex items-center justify-center text-xs text-sky-300">${cText}</div>`;
+      const imgSrc = getSafeUrlForAttr(child.imageUrl);
+      return imgSrc
+        ? `<img src="${escapeHtml(imgSrc)}" alt="${cText}" style="${cSurfaceCss}" class="w-full h-32 object-cover ${cRadiusClass}${cHover}" />`
+        : `<div style="${cSurfaceCss}" class="h-24 ${cRadiusClass} bg-slate-900 border border-white/10 flex items-center justify-center text-xs text-sky-300${cHover}">${cText}</div>`;
+    }
+    if (child.type === 'ui-avatar') {
+      const imgSrc = getSafeUrlForAttr(child.imageUrl);
+      return `<div style="${cSurfaceCss}" class="flex items-center gap-2.5${cHover}">${
+        imgSrc
+          ? `<img src="${escapeHtml(imgSrc)}" alt="${cText}" class="w-10 h-10 rounded-full object-cover border border-white/20 shrink-0" />`
+          : `<div style="background:${escapeHtml(resolvedAccent)};" class="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0">${escapeHtml(
+              cText.slice(0, 2).toUpperCase()
+            )}</div>`
+      }<div class="min-w-0"><div style="${cTextFx}font-weight:${cWeight};" class="text-xs truncate">${cText}</div>${
+        cSub ? `<div style="color:${cSubColor};" class="text-[11px] truncate">${cSub}</div>` : ''
+      }</div></div>`;
+    }
+    if (child.type === 'ui-icon') {
+      return `<div style="${cSurfaceCss}" class="inline-flex flex-col items-center p-3 ${cRadiusClass} border border-white/10 bg-white/[0.04] gap-1.5${cHover}"><span style="color:${cColor};" class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center">${getVectorIconSvgHtml(
+        child.iconName,
+        18
+      )}</span><span style="${cTextFx}font-weight:${cWeight};" class="text-xs">${cText}</span></div>`;
     }
     if (child.type === 'ui-badge') {
-      return `<span${styleAttr} class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300">${cText}</span>`;
+      return `<span style="${cSurfaceCss}${cTextFx}font-weight:${cWeight};" class="inline-block px-3 py-1 rounded-full text-xs bg-indigo-500/20${cHover}">${cText}</span>`;
     }
-    return `<div${styleAttr} class="px-3.5 py-2.5 rounded-lg bg-[#090B10] border border-white/10 text-xs text-slate-200"><div class="font-semibold text-white">${cText}</div>${
-      cSub ? `<div class="text-[11px] text-slate-400 mt-0.5">${cSub}</div>` : ''
+    if (child.type === 'ui-heading') {
+      return `<div style="${cSurfaceCss}" class="py-1${cHover}"><h3 style="${cTextFx}font-weight:${getCssFontWeight(
+        child.style?.fontWeight,
+        '700'
+      )};" class="${getHtmlTextSizeClass(child.style?.fontSize, 'text-lg')}">${cText}</h3>${
+        cSub ? `<p style="color:${cSubColor};" class="text-xs mt-0.5">${cSub}</p>` : ''
+      }</div>`;
+    }
+    if (child.type === 'ui-paragraph') {
+      return `<p style="${cSurfaceCss}${cTextFx}font-weight:${cWeight};" class="${getHtmlTextSizeClass(
+        child.style?.fontSize,
+        'text-sm'
+      )} leading-relaxed${cHover}">${cText}</p>`;
+    }
+    if (child.type === 'ui-video') {
+      const parsedVid = parseVideoUrl(child.videoUrl);
+      if (parsedVid.kind === 'youtube') {
+        return `<div style="${cSurfaceCss}" class="overflow-hidden ${cRadiusClass} border border-white/10 aspect-video${cHover}"><iframe src="${escapeHtml(
+          parsedVid.embedUrl
+        )}" title="${cText}" class="w-full h-full border-0" allowfullscreen></iframe></div>`;
+      }
+      if (parsedVid.kind === 'direct') {
+        return `<video src="${escapeHtml(
+          getSafeUrlForAttr(parsedVid.embedUrl)
+        )}" controls style="${cSurfaceCss}" class="w-full rounded-lg border border-white/10${cHover}"></video>`;
+      }
+    }
+    return `<div style="${cSurfaceCss}" class="px-3.5 py-2.5 ${cRadiusClass} bg-[#090B10] border border-white/10 text-xs${cHover}"><div style="${cTextFx}font-weight:${cWeight};">${cText}</div>${
+      cSub ? `<div style="color:${cSubColor};" class="text-[11px] mt-0.5">${cSub}</div>` : ''
     }</div>`;
   };
 
@@ -736,7 +880,8 @@ export function generateHtmlExport(
         b.style?.textStroke ? ` -webkit-text-stroke: ${b.style.textStroke};` : ''
       }`;
       const radiusClass = b.style?.borderRadius || 'rounded-xl';
-      const customCls = b.style?.customClass ? ` ${escapeHtml(b.style.customClass)}` : '';
+      const hoverCls = getHoverEffectClass(b);
+      const customCls = `${hoverCls}${b.style?.customClass ? ` ${escapeHtml(b.style.customClass)}` : ''}`;
       const layoutStyle = getInlineLayoutCss(b);
       const elId = `sl-el-${escapeHtml(b.id)}`;
       const parsedOptions = parseOptionsList(b.content, b.options);
@@ -1378,10 +1523,10 @@ export function generateHtmlExport(
           return `  <section id="${elId}" style="${layoutStyle}" class="max-w-5xl mx-auto px-6 py-4${customCls}">
     <div style="font-family: ${fontFam}; background: ${
             bgVal || 'rgba(255, 255, 255, 0.04)'
-          };" class="p-6 ${radiusClass} border border-white/10 space-y-3 ${alignClass}">
+          };${surfaceFxCss}" class="p-6 ${radiusClass} border border-white/10 space-y-3 ${alignClass}">
       ${
         b.imageUrl
-          ? `<img src="${escapeHtml(b.imageUrl)}" alt="${content}" class="w-full max-h-56 object-cover rounded-xl" />`
+          ? `<img src="${escapeHtml(getSafeUrlForAttr(b.imageUrl))}" alt="${content}" class="w-full max-h-56 object-cover rounded-xl" />`
           : ''
       }
       <h3 data-sl-text-target="${escapeHtml(b.id)}" style="${textFxCss} font-weight: ${fontWt};" class="${getHtmlTextSizeClass(
@@ -1555,14 +1700,14 @@ export function generateHtmlExport(
           return `  <section id="${elId}" style="${layoutStyle}" class="max-w-5xl mx-auto px-6 py-6${customCls}">
     <figure style="font-family: ${fontFam}; background: ${
             bgVal || 'rgba(17, 24, 39, 0.7)'
-          };" class="overflow-hidden ${radiusClass} border border-white/10 p-6 ${alignClass} space-y-3">
+          };${surfaceFxCss}" class="overflow-hidden ${radiusClass} border border-white/10 p-6 ${alignClass} space-y-3">
       ${
         b.imageUrl
-          ? `<img src="${escapeHtml(b.imageUrl)}" alt="${content}" class="w-full max-h-96 object-cover rounded-xl" />`
+          ? `<img src="${escapeHtml(getSafeUrlForAttr(b.imageUrl))}" alt="${content}" class="w-full max-h-96 object-cover rounded-xl" />`
           : `<div class="w-full h-48 rounded-xl bg-gradient-to-br from-slate-900 to-[#111827] flex items-center justify-center text-sky-400 text-sm font-mono">Media Showcase</div>`
       }
       <figcaption class="space-y-1">
-        <div data-sl-text-target="${escapeHtml(b.id)}" style="color: ${primaryColor}; font-weight: ${fontWt};" class="${getHtmlTextSizeClass(
+        <div data-sl-text-target="${escapeHtml(b.id)}" style="${textFxCss} font-weight: ${fontWt};" class="${getHtmlTextSizeClass(
             b.style?.fontSize,
             'text-lg'
           )}">${content}</div>
@@ -2367,6 +2512,9 @@ export function generateHtmlExport(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(projectName)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Oswald:wght@500;600;700&family=Pacifico&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -2377,12 +2525,45 @@ export function generateHtmlExport(
       background: ${pageBg};
       background-attachment: fixed;
       color: ${defaultBodyColor};
-      font-family: Inter, system-ui, -apple-system, sans-serif;
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      letter-spacing: -0.01em;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+    }
+    /* Tailwind v4 utility compatibility fallbacks */
+    .backdrop-blur-xs { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+    .shadow-xs { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08); }
+    .bg-white\\/6 { background-color: rgba(255, 255, 255, 0.06); }
+    .bg-white\\/8 { background-color: rgba(255, 255, 255, 0.08); }
+    .border-white\\/8 { border-color: rgba(255, 255, 255, 0.08); }
+    /* Block entrance & loop animations */
+    @keyframes slBlkFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slBlkSlideUp { from { opacity: 0; transform: translate3d(0, 26px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+    @keyframes slBlkSlideDown { from { opacity: 0; transform: translate3d(0, -26px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+    @keyframes slBlkSlideLeft { from { opacity: 0; transform: translate3d(28px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+    @keyframes slBlkSlideRight { from { opacity: 0; transform: translate3d(-28px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+    @keyframes slBlkZoomIn { from { opacity: 0; transform: scale(0.84); } to { opacity: 1; transform: scale(1); } }
+    @keyframes slBlkBounce { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-9px); } 70% { transform: translateY(-3px); } }
+    @keyframes slBlkPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+    @keyframes slBlkFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes slBlkGlowPulse { 0%, 100% { filter: drop-shadow(0 0 0 rgba(96,165,250,0)); } 50% { filter: drop-shadow(0 0 14px rgba(96,165,250,0.65)); } }
+    .sl-hover-lift { transition: transform 0.22s ease, box-shadow 0.22s ease; }
+    .sl-hover-lift:hover { transform: translateY(-5px); box-shadow: 0 14px 28px rgba(0,0,0,0.35); }
+    .sl-hover-scale { transition: transform 0.22s ease; }
+    .sl-hover-scale:hover { transform: scale(1.035); }
+    .sl-hover-glow { transition: box-shadow 0.22s ease; }
+    .sl-hover-glow:hover { box-shadow: 0 0 24px rgba(56,189,248,0.55); }
+    .sl-hover-tilt { transition: transform 0.22s ease; }
+    .sl-hover-tilt:hover { transform: rotate(-1.2deg) scale(1.02); }
+    @media (prefers-reduced-motion: reduce) {
+      [style*="animation:"] { animation: none !important; }
     }${animBundle.css ? `\n${animBundle.css}` : ''}
   </style>
+  <style id="sl-ai-verified-css"></style>
 </head>
 <body class="min-h-screen flex flex-col m-0 antialiased relative overflow-x-hidden">
-${animBundle.html}  <div class="relative z-10 min-h-screen flex flex-col">
+${animBundle.html}  <div id="sl-page-root" class="relative z-10 min-h-screen flex flex-col flex-1">
 ${renderedBlocks}
   </div>
 

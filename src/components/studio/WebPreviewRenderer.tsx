@@ -143,6 +143,7 @@ interface WebPreviewRendererProps {
     }
   ) => void;
   onDismissSubmission?: () => void;
+  captureMode?: boolean;
 }
 
 const FONT_SIZE_MAP: Record<string, string> = {
@@ -569,6 +570,7 @@ export const WebPreviewRenderer: React.FC<WebPreviewRendererProps> = ({
   onDropAtStageIndex,
   onDropChildInContainer,
   onDismissSubmission,
+  captureMode = false,
 }) => {
   const [apiResponses, setApiResponses] = useState<Record<string, string>>({});
   const [apiLoading, setApiLoading] = useState<Record<string, boolean>>({});
@@ -1017,6 +1019,7 @@ export const WebPreviewRenderer: React.FC<WebPreviewRendererProps> = ({
 
   return (
     <div
+      data-sl-preview-root="true"
       onDragOver={(e) => {
         if (!onDropAtStageIndex) return;
         e.preventDefault();
@@ -1034,7 +1037,7 @@ export const WebPreviewRenderer: React.FC<WebPreviewRendererProps> = ({
       <LiveBackgroundLayer pageStyle={pageStyle} />
       <div className="relative z-10 min-h-full flex flex-col flex-1">
         {blocks.map((block, blockIdx) => {
-          const isSelected = block.id === selectedBlockId;
+          const isSelected = !captureMode && block.id === selectedBlockId;
           const isEdgeToEdge = block.type === 'ui-navbar' || block.type === 'ui-footer';
           const isCssHidden = Boolean(block.style?.isHidden);
           const isRuntimeHidden = Boolean(runtimeState.hiddenBlocks?.[block.id]);

@@ -92,6 +92,51 @@ export function resolveMediaAssetUrl(
   return rawUrl;
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Failed to read media blob.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function loadMediaBlobDataUrlFromIdb(assetId: string): Promise<string | null> {
+  try {
+    const db = await openMediaDb();
+    const blob = await new Promise<Blob | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(assetId);
+      req.onsuccess = () => resolve(req.result as Blob | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    if (!blob) return null;
+    return await blobToDataUrl(blob);
+  } catch {
+    return null;
+  }
+}
+
+export async function resolvePortableMediaUrl(url: string | undefined): Promise<string | undefined> {
+  if (!url) return url;
+  if (url.startsWith('idb://')) {
+    const dataUrl = await loadMediaBlobDataUrlFromIdb(url.slice('idb://'.length));
+    return dataUrl || url;
+  }
+  if (url.startsWith('blob:')) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return url;
+      const blob = await res.blob();
+      return await blobToDataUrl(blob);
+    } catch {
+      return url;
+    }
+  }
+  return url;
+}
+
 export function detectMediaKindFromFile(file: File): MediaAssetKind | null {
   const mime = (file.type || '').toLowerCase();
   const ext = file.name.split('.').pop()?.toLowerCase() || '';

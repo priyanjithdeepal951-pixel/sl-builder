@@ -57,6 +57,9 @@ import {
   MoreVertical,
   Wrench,
   ChevronRight,
+  ShieldCheck,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import {
   BlockActionType,
@@ -96,6 +99,7 @@ import { TemplatesStudioPanel } from './TemplatesStudioPanel';
 import type { ReadyPageTemplate } from '../../data/pageTemplates';
 import { ProBlockInspector, ProInspectorRibbon } from './ProBlockInspector';
 import { MultiTextItemsEditor, supportsMultiTextBoxes } from './MultiTextItemsEditor';
+import { ExportVerifyStage, verifyAndPrepareHtmlExport } from '../../utils/exportVerifier';
 import {
   BackendLogicSidebar,
   BackendLogicWorkspace,
@@ -268,6 +272,16 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
   const [jsViewTarget, setJsViewTarget] = useState<'js' | 'react' | 'flask'>('js');
   const [exportTarget, setExportTarget] = useState<'html' | 'css' | 'js' | 'react' | 'flask'>('html');
   const [copiedExport, setCopiedExport] = useState(false);
+  const [captureMode, setCaptureMode] = useState(false);
+  const [exportVerifyState, setExportVerifyState] = useState<ExportVerifyStage>('idle');
+  const [exportVerifyMessage, setExportVerifyMessage] = useState('');
+  const [exportVerifySummary, setExportVerifySummary] = useState<{
+    summary: string;
+    issuesFixed: string[];
+    usedVisual: boolean;
+  } | null>(null);
+  const [exportVerifyError, setExportVerifyError] = useState<string | null>(null);
+  const [verifiedHtmlByPage, setVerifiedHtmlByPage] = useState<Record<string, string>>({});
 
   // Dropdowns & Modals
   const [openMenu, setOpenMenu] = useState<'lang' | 'file' | 'edit' | 'mobile-more' | null>(null);
@@ -513,6 +527,12 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
         return prevPages.map((p) =>
           p.id === activePageId ? { ...p, blocks: updater(p.blocks) } : p
         );
+      });
+      setVerifiedHtmlByPage((prev) => {
+        if (!prev[activePageId]) return prev;
+        const next = { ...prev };
+        delete next[activePageId];
+        return next;
       });
     },
     [activePageId]
@@ -3018,9 +3038,10 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
   const activeJsPanelCode =
     jsViewTarget === 'js' ? jsCode : jsViewTarget === 'react' ? reactCode : flaskCode;
 
+  const activeVerifiedHtml = activePage ? verifiedHtmlByPage[activePage.id] : undefined;
   const generatedCode =
     exportTarget === 'html'
-      ? htmlCode
+      ? activeVerifiedHtml || htmlCode
       : exportTarget === 'css'
       ? cssCode
       : exportTarget === 'js'
@@ -3036,16 +3057,128 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
     setTimeout(() => setCopiedExport(false), 1800);
   };
 
-  const downloadSnippet = (code: string, ext: string) => {
-    const blob = new Blob([code], { type: 'text/plain' });
+  const downloadSnippet = (code: string, ext: string, customSlug?: string) => {
+    const blob = new Blob([code], {
+      type: ext === 'html' ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const slugName = activePage?.slug || 'index';
+    const slugName = customSlug || activePage?.slug || 'index';
     a.download = ext === 'html' ? `${slugName}.html` : `${slugName}.${ext}`;
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const waitTwoFrames = () =>
+    new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+
+  const runAiVerifyAndDownloadPage = async (targetPage: SitePage) => {
+    if (exportVerifyState === 'capturing' || exportVerifyState === 'analyzing' || exportVerifyState === 'fixing') {
+      return;
+    }
+    setExportVerifyError(null);
+    setExportVerifySummary(null);
+    setExportVerifyState('capturing');
+    setExportVerifyMessage(`${targetPage.name || 'Home'}: Preview සහ Media සූදානම් කරමින්...`);
+
+    try {
+      setCaptureMode(true);
+      await waitTwoFrames();
+      const previewEl = document.querySelector('[data-sl-preview-root="true"]') as HTMLElement | null;
+      const result = await verifyAndPrepareHtmlExport({
+        projectName,
+        page: targetPage,
+        pages,
+        cloudConfig,
+        previewElement: previewEl,
+        onStage: (stage, message) => {
+          setExportVerifyState(stage);
+          setExportVerifyMessage(message);
+        },
+      });
+      setVerifiedHtmlByPage((prev) => ({ ...prev, [targetPage.id]: result.html }));
+      setExportVerifyState('done');
+      setExportVerifyMessage('AI පරීක්ෂාව සාර්ථකයි — නිවැරදි කළ HTML5 download වේ.');
+      setExportVerifySummary({
+        summary: result.summary,
+        issuesFixed: result.issuesFixed,
+        usedVisual: result.usedVisualSnapshot,
+      });
+      downloadSnippet(result.html, 'html', targetPage.slug || 'index');
+      onToast(`Verified & downloaded ${targetPage.slug || 'index'}.html!`, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI verification failed.';
+      setExportVerifyState('error');
+      setExportVerifyError(msg);
+      setExportVerifyMessage('');
+    } finally {
+      setCaptureMode(false);
+    }
+  };
+
+  const runAiVerifyAndDownloadAllPages = async () => {
+    if (exportVerifyState === 'capturing' || exportVerifyState === 'analyzing' || exportVerifyState === 'fixing') {
+      return;
+    }
+    setExportVerifyError(null);
+    setExportVerifySummary(null);
+    const prevPageId = activePageId;
+    const allFixes: string[] = [];
+    let anyVisual = false;
+
+    try {
+      setCaptureMode(true);
+      for (let i = 0; i < pages.length; i++) {
+        const pg = pages[i];
+        setExportVerifyState('capturing');
+        setExportVerifyMessage(`Page ${i + 1} of ${pages.length} (${pg.name}): සූදානම් කරමින්...`);
+        setActivePageId(pg.id);
+        await waitTwoFrames();
+        await new Promise((r) => setTimeout(r, 120));
+        const previewEl = document.querySelector('[data-sl-preview-root="true"]') as HTMLElement | null;
+        const result = await verifyAndPrepareHtmlExport({
+          projectName,
+          page: pg,
+          pages,
+          cloudConfig,
+          previewElement: previewEl,
+          onStage: (stage, message) => {
+            setExportVerifyState(stage);
+            setExportVerifyMessage(`Page ${i + 1}/${pages.length} · ${message}`);
+          },
+        });
+        setVerifiedHtmlByPage((prev) => ({ ...prev, [pg.id]: result.html }));
+        if (result.usedVisualSnapshot) anyVisual = true;
+        if (result.issuesFixed.length > 0) {
+          allFixes.push(`${pg.name}: ${result.issuesFixed[0]}`);
+        }
+        downloadSnippet(result.html, 'html', pg.slug || `page-${i + 1}`);
+        await new Promise((r) => setTimeout(r, 180));
+      }
+      setExportVerifyState('done');
+      setExportVerifySummary({
+        summary: `සියලුම පිටු ${pages.length} AI පරීක්ෂාවෙන් නිවැරදි කර download කරන ලදී.`,
+        issuesFixed: allFixes.slice(0, 6),
+        usedVisual: anyVisual,
+      });
+      onToast(`Verified & exported all ${pages.length} HTML pages!`, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Batch AI verification failed.';
+      setExportVerifyState('error');
+      setExportVerifyError(msg);
+    } finally {
+      setActivePageId(prevPageId);
+      setCaptureMode(false);
+    }
+  };
+
+  const isVerifyingExport =
+    exportVerifyState === 'capturing' ||
+    exportVerifyState === 'analyzing' ||
+    exportVerifyState === 'fixing';
 
   const stageWidthClass =
     stageSize === 'small' ? 'w-[300px] lg:w-[340px]' : 'w-[420px] lg:w-[490px]';
@@ -8926,6 +9059,7 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                   pageStyle={activePage?.pageStyle}
                   runtimeState={runtimeState}
                   formInputs={formInputs}
+                  captureMode={captureMode}
                   onFormInputChange={handleFormInputChange}
                   confirmDialog={confirmDialog}
                   onResolveConfirm={(accepted) => {
@@ -9418,11 +9552,11 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => copySnippet(generatedCode, exportTarget.toUpperCase())}
-                  className="px-3 py-1.5 rounded-lg bg-[#161B26] hover:bg-white/10 border border-white/15 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#161B26] hover:bg-white/10 border border-white/15 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {copiedExport ? (
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -9431,60 +9565,149 @@ export const ScratchStudio: React.FC<ScratchStudioProps> = ({
                   )}
                   <span>{copiedExport ? 'Copied' : 'Copy'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadSnippet(
-                      generatedCode,
-                      exportTarget === 'html'
-                        ? 'html'
-                        : exportTarget === 'css'
-                        ? 'css'
-                        : exportTarget === 'js'
-                        ? 'js'
-                        : exportTarget === 'react'
-                        ? 'tsx'
-                        : 'py'
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download</span>
-                </button>
-                {pages.length > 1 && exportTarget === 'html' && (
+
+                {exportTarget === 'html' ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isVerifyingExport || !activePage}
+                      onClick={() => activePage && runAiVerifyAndDownloadPage(activePage)}
+                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {isVerifyingExport ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isVerifyingExport ? 'Verifying…' : 'AI Verify & Download'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadSnippet(htmlCode, 'html')}
+                      title="Download baseline HTML5 without AI verification"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#161B26] hover:bg-white/10 border border-white/15 text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Baseline</span>
+                    </button>
+                    {pages.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={isVerifyingExport}
+                        onClick={runAiVerifyAndDownloadAllPages}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Verify All ({pages.length})</span>
+                      </button>
+                    )}
+                  </>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      pages.forEach((pg, index) => {
-                        setTimeout(() => {
-                          const code = generateHtmlExport(
-                            projectName,
-                            pg.blocks,
-                            pages,
-                            pg.pageStyle,
-                            cloudConfig,
-                            pg.logicFlows || []
-                          );
-                          const blob = new Blob([code], { type: 'text/html' });
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = `${pg.slug || 'page'}.html`;
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        }, index * 180);
-                      });
-                      onToast(`Exported all ${pages.length} HTML pages!`, 'success');
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                    onClick={() =>
+                      downloadSnippet(
+                        generatedCode,
+                        exportTarget === 'css'
+                          ? 'css'
+                          : exportTarget === 'js'
+                          ? 'js'
+                          : exportTarget === 'react'
+                          ? 'tsx'
+                          : 'py'
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>All Pages ({pages.length})</span>
+                    <span>Download</span>
                   </button>
                 )}
               </div>
             </div>
+
+            {exportTarget === 'html' && isVerifyingExport && (
+              <div className="px-4 py-2.5 bg-[#0F172A] border-b border-white/10 flex flex-col gap-1.5 shrink-0">
+                <div className="flex items-center gap-3 text-[11px] font-medium">
+                  {(
+                    [
+                      { key: 'capturing', label: '1. Preview & Media' },
+                      { key: 'analyzing', label: '2. AI Visual Check' },
+                      { key: 'fixing', label: '3. Fix & Download' },
+                    ] as const
+                  ).map((step, idx) => {
+                    const order = { capturing: 0, analyzing: 1, fixing: 2 } as const;
+                    const curIdx = order[exportVerifyState as keyof typeof order] ?? 0;
+                    const active = idx === curIdx;
+                    const done = idx < curIdx;
+                    return (
+                      <React.Fragment key={step.key}>
+                        {idx > 0 && <span className="text-slate-600">·</span>}
+                        <span
+                          className={
+                            active
+                              ? 'text-emerald-400 font-semibold flex items-center gap-1'
+                              : done
+                              ? 'text-slate-300 flex items-center gap-1'
+                              : 'text-slate-500'
+                          }
+                        >
+                          {done && <Check className="w-3 h-3 text-emerald-400" />}
+                          {step.label}
+                        </span>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+                {exportVerifyMessage && (
+                  <p className="text-[11px] text-slate-300">{exportVerifyMessage}</p>
+                )}
+              </div>
+            )}
+
+            {exportTarget === 'html' && exportVerifyState === 'done' && exportVerifySummary && (
+              <div className="px-4 py-2.5 bg-[#0B1615] border-b border-emerald-500/25 flex flex-col gap-1 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-emerald-300 font-medium min-w-0">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="truncate">{exportVerifySummary.summary}</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 whitespace-nowrap shrink-0">
+                    {exportVerifySummary.usedVisual ? 'Visual + Code' : 'DOM + Code'}
+                  </span>
+                </div>
+                {exportVerifySummary.issuesFixed.length > 0 && (
+                  <p className="text-[11px] text-slate-300 leading-snug">
+                    {exportVerifySummary.issuesFixed.slice(0, 6).join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {exportTarget === 'html' && exportVerifyState === 'error' && exportVerifyError && (
+              <div className="px-4 py-2.5 bg-[#1C1215] border-b border-rose-500/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 text-xs text-rose-300 min-w-0">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span className="truncate">{exportVerifyError}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => activePage && runAiVerifyAndDownloadPage(activePage)}
+                    className="px-2.5 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-[11px] font-semibold text-rose-200 cursor-pointer whitespace-nowrap"
+                  >
+                    Retry AI
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadSnippet(htmlCode, 'html')}
+                    className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    Download Baseline HTML
+                  </button>
+                </div>
+              </div>
+            )}
 
             <pre className="flex-1 overflow-auto p-4 bg-[#05070B] text-[11px] font-mono text-sky-300 leading-relaxed select-text">
               {generatedCode}
